@@ -9,6 +9,8 @@ mod clock;
     target_os = "netbsd"
 ))]
 mod timerfd;
+#[cfg(target_os = "linux")]
+mod timex;
 
 // TODO: Convert WASI'S clock APIs to use handles rather than ambient clock
 // identifiers, update `wasi-libc`, and then add support in `rustix`.
@@ -21,3 +23,5 @@ pub use clock::*;
     target_os = "netbsd"
 ))]
 pub use timerfd::*;
+#[cfg(target_os = "linux")]
+pub use timex::{ClockState, Timex, TimexModes, TimexStatus, TimexTime};
