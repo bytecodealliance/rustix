@@ -305,7 +305,9 @@ jobs:
             powerpc64le-linux,
             powerpc64le-linux-1.65,
             arm-linux-1.65,
-            macos-latest,
+            xcode-27
+            macos-26-intel,
+            macos-26,
             macos-15-intel,
             macos-15,
             windows,
@@ -507,8 +509,14 @@ jobs:
             qemu: qemu-arm
             qemu_args: -L /usr/arm-linux-gnueabi
             qemu_target: arm-linux-user
-          - build: macos-latest
-            os: macos-latest
+          - build: xcode-27
+            os: xcode-27
+            rust: stable
+          - build: macos-26-intel
+            os: macos-26-intel
+            rust: stable
+          - build: macos-26
+            os: macos-26
             rust: stable
           - build: macos-15-intel
             os: macos-15-intel
