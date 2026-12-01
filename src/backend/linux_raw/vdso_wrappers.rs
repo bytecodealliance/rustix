@@ -2,6 +2,13 @@
 //!
 //! <https://man7.org/linux/man-pages/man7/vdso.7.html>
 //!
+//! With the `vdso-static-table` feature, the vDSO function pointers live in
+//! one table, the statics in the `.rustix_vdso` section: they start null,
+//! `init` writes each one at most once, from the vDSO that `AT_SYSINFO_EHDR`
+//! names, and nothing else writes them or takes their address. Without a vDSO
+//! entry, the call sites call the system-call fallback directly. A static
+//! analysis of the binary can then prove every target of the indirect calls.
+//!
 //! # Safety
 //!
 //! Similar to syscalls.rs, this file performs raw system calls, and sometimes
@@ -29,6 +36,11 @@ use core::mem::transmute;
 use core::ptr::null_mut;
 use core::sync::atomic::AtomicPtr;
 use core::sync::atomic::Ordering::Relaxed;
+#[cfg(feature = "vdso-static-table")]
+use core::sync::atomic::{
+    AtomicBool,
+    Ordering::{Acquire, Release},
+};
 #[cfg(target_pointer_width = "32")]
 #[cfg(feature = "time")]
 use linux_raw_sys::general::timespec as __kernel_old_timespec;
@@ -291,10 +303,27 @@ pub(super) type SyscallType = unsafe extern "C" fn();
 #[cfg(feature = "time")]
 #[cold]
 fn init_clock_gettime() -> ClockGettimeType {
-    init();
-    // SAFETY: Load the function address from static storage that we just
-    // initialized.
-    unsafe { transmute(CLOCK_GETTIME.load(Relaxed)) }
+    #[cfg(not(feature = "vdso-static-table"))]
+    {
+        init();
+        // SAFETY: Load the function address from static storage that we just
+        // initialized.
+        unsafe { transmute(CLOCK_GETTIME.load(Relaxed)) }
+    }
+
+    // With `vdso-static-table`, `CLOCK_GETTIME` holds null or the vDSO's `clock_gettime`,
+    // never the fallback: without a vDSO entry, call the fallback directly.
+    #[cfg(feature = "vdso-static-table")]
+    {
+        init_once();
+        // SAFETY: `CLOCK_GETTIME` holds null or the address the vDSO lookup returned.
+        match unsafe {
+            transmute::<*mut Function, Option<ClockGettimeType>>(CLOCK_GETTIME.load(Relaxed))
+        } {
+            Some(callee) => callee,
+            None => clock_gettime_via_syscall,
+        }
+    }
 }
 
 /// Initialize `GETCPU` and return its value.
@@ -309,26 +338,57 @@ fn init_clock_gettime() -> ClockGettimeType {
 ))]
 #[cold]
 fn init_getcpu() -> GetcpuType {
-    init();
-    // SAFETY: Load the function address from static storage that we just
-    // initialized.
-    unsafe { transmute(GETCPU.load(Relaxed)) }
+    #[cfg(not(feature = "vdso-static-table"))]
+    {
+        init();
+        // SAFETY: Load the function address from static storage that we just
+        // initialized.
+        unsafe { transmute(GETCPU.load(Relaxed)) }
+    }
+
+    // With `vdso-static-table`, `GETCPU` holds null or the vDSO's `getcpu`,
+    // never the fallback: without a vDSO entry, call the fallback directly.
+    #[cfg(feature = "vdso-static-table")]
+    {
+        init_once();
+        // SAFETY: `GETCPU` holds null or the address the vDSO lookup returned.
+        match unsafe { transmute::<*mut Function, Option<GetcpuType>>(GETCPU.load(Relaxed)) } {
+            Some(callee) => callee,
+            None => getcpu_via_syscall,
+        }
+    }
 }
 
 /// Initialize `SYSCALL` and return its value.
 #[cfg(target_arch = "x86")]
 #[cold]
 fn init_syscall() -> SyscallType {
-    init();
-    // SAFETY: Load the function address from static storage that we just
-    // initialized.
-    unsafe { transmute(SYSCALL.load(Relaxed)) }
+    #[cfg(not(feature = "vdso-static-table"))]
+    {
+        init();
+        // SAFETY: Load the function address from static storage that we just
+        // initialized.
+        unsafe { transmute(SYSCALL.load(Relaxed)) }
+    }
+
+    // With `vdso-static-table`, `SYSCALL` holds null or the vDSO's `__kernel_vsyscall`,
+    // never the fallback: without a vDSO entry, call the fallback directly.
+    #[cfg(feature = "vdso-static-table")]
+    {
+        init_once();
+        // SAFETY: `SYSCALL` holds null or the address the vDSO lookup returned.
+        match unsafe { transmute::<*mut Function, Option<SyscallType>>(SYSCALL.load(Relaxed)) } {
+            Some(callee) => callee,
+            None => rustix_x86_int_0x80,
+        }
+    }
 }
 
 /// `AtomicPtr` can't hold a `fn` pointer, so we use a `*` pointer to this
 /// placeholder type, and cast it as needed.
 struct Function;
 #[cfg(feature = "time")]
+#[cfg_attr(feature = "vdso-static-table", link_section = ".rustix_vdso")]
 static CLOCK_GETTIME: AtomicPtr<Function> = AtomicPtr::new(null_mut());
 #[cfg(feature = "thread")]
 #[cfg(any(
@@ -339,8 +399,10 @@ static CLOCK_GETTIME: AtomicPtr<Function> = AtomicPtr::new(null_mut());
     target_arch = "powerpc64",
     target_arch = "s390x",
 ))]
+#[cfg_attr(feature = "vdso-static-table", link_section = ".rustix_vdso")]
 static GETCPU: AtomicPtr<Function> = AtomicPtr::new(null_mut());
 #[cfg(target_arch = "x86")]
+#[cfg_attr(feature = "vdso-static-table", link_section = ".rustix_vdso")]
 static SYSCALL: AtomicPtr<Function> = AtomicPtr::new(null_mut());
 
 #[cfg(feature = "time")]
@@ -443,6 +505,7 @@ rustix_x86_int_0x80:
 "#
 );
 
+#[cfg(not(feature = "vdso-static-table"))]
 fn minimal_init() {
     // Store default function addresses in static storage so that if we
     // end up making any system calls while we read the vDSO, they'll work. If
@@ -494,6 +557,7 @@ fn minimal_init() {
 }
 
 fn init() {
+    #[cfg(not(feature = "vdso-static-table"))]
     minimal_init();
 
     if let Some(vdso) = vdso::Vdso::new() {
@@ -547,7 +611,11 @@ fn init() {
                 // Store the computed function addresses in static storage so
                 // that we don't need to compute them again (but if we do, it
                 // doesn't hurt anything).
+                #[cfg(not(feature = "vdso-static-table"))]
                 CLOCK_GETTIME.store(ptr.cast(), Relaxed);
+                // Written once, from the lookup, never again.
+                #[cfg(feature = "vdso-static-table")]
+                let _ = CLOCK_GETTIME.compare_exchange(null_mut(), ptr.cast(), Relaxed, Relaxed);
             }
         }
 
@@ -605,7 +673,11 @@ fn init() {
                 // Store the computed function addresses in static storage so
                 // that we don't need to compute them again (but if we do, it
                 // doesn't hurt anything).
+                #[cfg(not(feature = "vdso-static-table"))]
                 GETCPU.store(ptr.cast(), Relaxed);
+                // Written once, from the lookup, never again.
+                #[cfg(feature = "vdso-static-table")]
+                let _ = GETCPU.compare_exchange(null_mut(), ptr.cast(), Relaxed, Relaxed);
             }
         }
 
@@ -617,7 +689,26 @@ fn init() {
 
             // As above, store the computed function addresses in
             // static storage.
+            #[cfg(not(feature = "vdso-static-table"))]
             SYSCALL.store(ptr.cast(), Relaxed);
+            // Written once, from the lookup, never again.
+            #[cfg(feature = "vdso-static-table")]
+            let _ = SYSCALL.compare_exchange(null_mut(), ptr.cast(), Relaxed, Relaxed);
         }
+    }
+}
+
+/// With `vdso-static-table`: whether `init` has run, so that a process without
+/// a vDSO entry looks it up once, not on every call.
+#[cfg(feature = "vdso-static-table")]
+static VDSO_INIT: AtomicBool = AtomicBool::new(false);
+
+/// With `vdso-static-table`: run `init` unless it has run already.
+#[cfg(feature = "vdso-static-table")]
+#[cold]
+fn init_once() {
+    if !VDSO_INIT.load(Acquire) {
+        init();
+        VDSO_INIT.store(true, Release);
     }
 }

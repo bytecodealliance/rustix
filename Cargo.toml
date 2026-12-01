@@ -209,6 +209,11 @@ use-libc-auxv = []
 # general-purpose use.
 use-explicitly-provided-auxv = []
 
+# Keep the vDSO function pointers in one table, the `.rustix_vdso` section,
+# written once from the vDSO and never again, so that a static analysis of
+# the binary can prove the targets of the vDSO calls. Linux only.
+vdso-static-table = []
+
 # OS compatibility features
 
 # Specialize for Linux 4.11 or later
