@@ -106,3 +106,50 @@ pub fn clock_gettime_dynamic(id: DynamicClockId<'_>) -> io::Result<Timespec> {
 pub fn clock_settime(id: ClockId, timespec: Timespec) -> io::Result<()> {
     backend::time::syscalls::clock_settime(id, timespec)
 }
+
+/// `clock_adjtime(id, timex)`—Reads or adjusts a clock's kernel NTP state.
+///
+/// The fields named in `timex.modes` are written to the clock first. Then
+/// the clock's full state is read back into `timex`, and the clock's
+/// [`ClockState`] is returned. With no `modes` set, this only reads, and
+/// needs no privileges; see [`clock_adjtime_query`].
+///
+/// This fails with [`io::Errno::PERM`] if `modes` asks for a change the
+/// process may not make, and with [`io::Errno::INVAL`] or
+/// [`io::Errno::OPNOTSUPP`] if the clock cannot be adjusted.
+///
+/// # References
+///  - [Linux]
+///
+/// [Linux]: https://man7.org/linux/man-pages/man2/clock_adjtime.2.html
+/// [`ClockState`]: crate::time::ClockState
+#[cfg(target_os = "linux")]
+#[inline]
+#[doc(alias = "adjtimex")]
+#[doc(alias = "ntp_adjtime")]
+pub fn clock_adjtime(
+    id: ClockId,
+    timex: &mut crate::time::Timex,
+) -> io::Result<crate::time::ClockState> {
+    backend::time::syscalls::clock_adjtime(id, timex)
+}
+
+/// `clock_adjtime(id, &mut Timex::default())`—Reads a clock's kernel NTP
+/// state without changing it.
+///
+/// This is how a process reads the clock's synchronization status and the
+/// time daemon's `maxerror` and `esterror` estimates.
+///
+/// # References
+///  - [Linux]
+///
+/// [Linux]: https://man7.org/linux/man-pages/man2/clock_adjtime.2.html
+#[cfg(target_os = "linux")]
+#[inline]
+pub fn clock_adjtime_query(
+    id: ClockId,
+) -> io::Result<(crate::time::Timex, crate::time::ClockState)> {
+    let mut timex = crate::time::Timex::default();
+    let state = clock_adjtime(id, &mut timex)?;
+    Ok((timex, state))
+}
