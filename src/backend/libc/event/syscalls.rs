@@ -19,6 +19,8 @@ use crate::event::port::Event;
 use crate::event::EventfdFlags;
 #[cfg(any(bsd, linux_kernel, target_os = "wasi"))]
 use crate::event::FdSetElement;
+#[cfg(linux_kernel)]
+use crate::event::{KernelSigSet, SignalfdFlags};
 use crate::event::{PollFd, Timespec};
 use crate::io;
 #[cfg(any(linux_kernel, target_os = "illumos", target_os = "redox"))]
@@ -84,6 +86,32 @@ pub(crate) fn eventfd(initval: u32, flags: EventfdFlags) -> io::Result<OwnedFd> 
     unsafe {
         ret_owned_fd(c::eventfd(initval, bitflags_bits!(flags)))
     }
+}
+
+#[cfg(linux_kernel)]
+pub(crate) fn signalfd(mask: &KernelSigSet, flags: SignalfdFlags) -> io::Result<OwnedFd> {
+    unsafe { ret_owned_fd(signalfd4(-1, mask, bitflags_bits!(flags))) }
+}
+
+#[cfg(linux_kernel)]
+pub(crate) fn signalfd_set_mask(fd: BorrowedFd<'_>, mask: &KernelSigSet) -> io::Result<()> {
+    // On success this returns the file descriptor, not zero.
+    unsafe { ret_c_int(signalfd4(borrowed_fd(fd), mask, 0)).map(|_| ()) }
+}
+
+/// `signalfd4` with the kernel's signal set, which is smaller than libc's
+/// `sigset_t`.
+#[cfg(linux_kernel)]
+unsafe fn signalfd4(fd: c::c_int, mask: &KernelSigSet, flags: c::c_int) -> c::c_int {
+    syscall! {
+        fn signalfd4(
+            fd: c::c_int,
+            mask: *const KernelSigSet,
+            sizemask: c::size_t,
+            flags: c::c_int
+        ) via SYS_signalfd4 -> c::c_int
+    }
+    signalfd4(fd, mask, core::mem::size_of::<KernelSigSet>(), flags)
 }
 
 #[cfg(bsd)]

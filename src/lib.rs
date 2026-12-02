@@ -365,7 +365,7 @@ pub(crate) mod path;
 #[cfg(any(feature = "thread", feature = "time"))]
 mod clockid;
 #[cfg(linux_kernel)]
-#[cfg(any(feature = "io_uring", feature = "runtime"))]
+#[cfg(any(feature = "event", feature = "io_uring", feature = "runtime"))]
 mod kernel_sigset;
 #[cfg(not(any(windows, target_os = "wasi")))]
 #[cfg(any(
@@ -385,7 +385,7 @@ mod prctl;
     feature = "io_uring",
     feature = "process",
     feature = "runtime",
-    all(bsd, feature = "event")
+    all(any(bsd, linux_kernel), feature = "event")
 ))]
 mod signal;
 #[cfg(any(
