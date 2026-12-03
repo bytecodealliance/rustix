@@ -1,3 +1,5 @@
+#![cfg(feature = "std")]
+
 // `ioctl_fionread` on Windows doesn't work on files.
 #[cfg(not(any(windows, target_os = "cygwin", target_os = "haiku")))]
 #[test]

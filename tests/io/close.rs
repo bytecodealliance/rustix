@@ -1,3 +1,5 @@
+#![cfg(feature = "std")]
+
 use rustix::fd::IntoRawFd as _;
 
 #[cfg(any(unix, target_os = "wasi"))]

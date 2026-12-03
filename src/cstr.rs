@@ -64,6 +64,7 @@ mod tests {
     #[allow(unused_imports)]
     use super::*;
 
+    #[cfg(any(feature = "alloc", feature = "std"))]
     #[test]
     fn test_cstr() {
         use crate::ffi::CString;
