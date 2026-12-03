@@ -5,6 +5,8 @@ use crate::backend::c;
 use crate::backend::conv::ret_discarded_fd;
 use crate::backend::conv::{borrowed_fd, ret, ret_c_int, ret_owned_fd, ret_usize};
 use crate::fd::{AsFd as _, BorrowedFd, OwnedFd, RawFd};
+#[cfg(not(target_os = "macos"))]
+use crate::ffi::c_ssize_t;
 #[cfg(not(any(
     target_os = "aix",
     target_os = "espidf",
@@ -203,7 +205,7 @@ pub(crate) fn pwritev2(
 #[cfg(target_os = "macos")]
 const READ_LIMIT: usize = c::c_int::MAX as usize - 1;
 #[cfg(not(target_os = "macos"))]
-const READ_LIMIT: usize = c::ssize_t::MAX as usize;
+const READ_LIMIT: usize = c_ssize_t::MAX as usize;
 
 pub(crate) unsafe fn close(raw_fd: RawFd) {
     let _ = c::close(raw_fd as c::c_int);
