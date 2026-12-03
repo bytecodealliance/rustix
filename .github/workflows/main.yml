@@ -7,6 +7,10 @@ on:
   pull_request:
   workflow_dispatch:
 
+env:
+  # Override the resolver setting in `.cargo/config.toml`.
+  CARGO_RESOLVER_INCOMPATIBLE_RUST_VERSIONS: allow
+
 jobs:
   rustfmt:
     name: Rustfmt
@@ -44,41 +48,16 @@ jobs:
     - uses: actions/checkout@v4
       with:
         submodules: true
+
+    - name: Generate lockfile
+      env:
+        # Prefer compatible dependencies for Rust 1.65.
+        CARGO_RESOLVER_INCOMPATIBLE_RUST_VERSIONS: ${{ matrix.rust == '1.65' && 'fallback' || env.CARGO_RESOLVER_INCOMPATIBLE_RUST_VERSIONS }}
+      run: cargo generate-lockfile
+
     - uses: ./.github/actions/install-rust
       with:
         toolchain: ${{ matrix.rust }}
-
-    - name: Use specific dependency versions for Rust 1.65 compatibility.
-      if: matrix.rust == '1.65'
-      run: |
-        cargo update --package=half --precise=2.2.1
-        cargo update --package=flate2 --precise=1.0.35
-        cargo update --package=serde --precise=1.0.228
-        cargo update --package=web-sys --precise=0.3.104
-        cargo update --package=syn --precise=2.0.106
-        cargo update --package=textwrap --precise=0.16.1
-        cargo update --package=parking_lot --precise=0.12.4
-        cargo update --package=parking_lot_core --precise=0.9.11
-        cargo update --package=lock_api --precise=0.4.13
-        cargo update --package=rayon --precise=1.10.0
-        cargo update --package=rayon-core --precise=1.12.1
-        cargo update --package=windows-sys --precise=0.60.2
-        cargo update --package=quote --precise=1.0.41
-        cargo update --package=itoa --precise=1.0.15
-        cargo update --package=serde_json --precise=1.0.145
-        cargo update --package=log --precise=0.4.28
-        cargo update --package=getrandom --precise=0.3.4
-        cargo update --package=proc-macro2 --precise=1.0.103
-        cargo update --package=unicode-ident --precise=1.0.22
-        cargo update --package=ryu --precise=1.0.20
-        cargo update --package=futures --precise=0.3.31
-        cargo update --package=futures-executor --precise=0.3.31
-        cargo update --package=futures-util --precise=0.3.31
-        cargo update --package=futures-channel --precise=0.3.31
-        cargo update --package=futures-core --precise=0.3.31
-        cargo update --package=futures-io --precise=0.3.31
-        cargo update --package=futures-sink --precise=0.3.31
-        cargo update --package=futures-task --precise=0.3.31
 
     - run: >
         rustup target add
@@ -527,6 +506,13 @@ jobs:
     - uses: actions/checkout@v4
       with:
         submodules: true
+
+    - name: Generate lockfile
+      env:
+        # Prefer compatible dependencies for Rust 1.65.
+        CARGO_RESOLVER_INCOMPATIBLE_RUST_VERSIONS: ${{ matrix.rust == '1.65' && 'fallback' || env.CARGO_RESOLVER_INCOMPATIBLE_RUST_VERSIONS }}
+      run: cargo generate-lockfile
+
     - uses: ./.github/actions/install-rust
       with:
         toolchain: ${{ matrix.rust }}
@@ -590,38 +576,6 @@ jobs:
         ./configure --target-list=${{ matrix.qemu_target }} --prefix=${{ runner.tool_cache }}/qemu --disable-tools --disable-slirp --disable-fdt --disable-capstone --disable-docs
         ninja -C build install
       if: matrix.qemu != '' && matrix.os == 'ubuntu-latest'
-
-    - name: Use specific dependency versions for Rust 1.65 compatibility.
-      if: matrix.rust == '1.65'
-      run: |
-        cargo update --package=half --precise=2.2.1
-        cargo update --package=flate2 --precise=1.0.35
-        cargo update --package=serde --precise=1.0.228
-        cargo update --package=web-sys --precise=0.3.104
-        cargo update --package=syn --precise=2.0.106
-        cargo update --package=textwrap --precise=0.16.1
-        cargo update --package=parking_lot --precise=0.12.4
-        cargo update --package=parking_lot_core --precise=0.9.11
-        cargo update --package=lock_api --precise=0.4.13
-        cargo update --package=rayon --precise=1.10.0
-        cargo update --package=rayon-core --precise=1.12.1
-        cargo update --package=windows-sys --precise=0.60.2
-        cargo update --package=quote --precise=1.0.41
-        cargo update --package=itoa --precise=1.0.15
-        cargo update --package=serde_json --precise=1.0.145
-        cargo update --package=log --precise=0.4.28
-        cargo update --package=getrandom --precise=0.3.4
-        cargo update --package=proc-macro2 --precise=1.0.103
-        cargo update --package=unicode-ident --precise=1.0.22
-        cargo update --package=ryu --precise=1.0.20
-        cargo update --package=futures --precise=0.3.31
-        cargo update --package=futures-executor --precise=0.3.31
-        cargo update --package=futures-util --precise=0.3.31
-        cargo update --package=futures-channel --precise=0.3.31
-        cargo update --package=futures-core --precise=0.3.31
-        cargo update --package=futures-io --precise=0.3.31
-        cargo update --package=futures-sink --precise=0.3.31
-        cargo update --package=futures-task --precise=0.3.31
 
     - run: |
         cargo test --verbose --features=all-apis --release --workspace -- --nocapture
