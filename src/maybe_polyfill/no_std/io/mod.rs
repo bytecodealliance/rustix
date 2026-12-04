@@ -7,7 +7,9 @@
 #![allow(unsafe_code)]
 use crate::backend::c;
 #[cfg(not(linux_raw))]
-use c::size_t as __kernel_size_t;
+use crate::ffi::c_size_t;
+#[cfg(not(linux_raw))]
+use c_size_t as __kernel_size_t;
 use core::marker::PhantomData;
 use core::slice;
 #[cfg(linux_raw)]

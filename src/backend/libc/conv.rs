@@ -9,13 +9,14 @@ use super::c;
 ))]
 use super::fd::IntoRawFd as _;
 use super::fd::{AsRawFd as _, BorrowedFd, FromRawFd as _, LibcFd, OwnedFd, RawFd};
+use crate::ffi::c_ssize_t;
 #[cfg(not(windows))]
-use crate::ffi::CStr;
+use crate::ffi::{c_char, CStr};
 use crate::io;
 
 #[cfg(not(windows))]
 #[inline]
-pub(super) fn c_str(c: &CStr) -> *const c::c_char {
+pub(super) fn c_str(c: &CStr) -> *const c_char {
     c.as_ptr().cast()
 }
 
@@ -94,7 +95,7 @@ pub(super) fn ret_u32(raw: c::c_int) -> io::Result<u32> {
 }
 
 #[inline]
-pub(super) fn ret_usize(raw: c::ssize_t) -> io::Result<usize> {
+pub(super) fn ret_usize(raw: c_ssize_t) -> io::Result<usize> {
     if raw == -1 {
         Err(io::Errno::last_os_error())
     } else {
@@ -151,7 +152,7 @@ pub(super) fn ret_discarded_fd(raw: LibcFd) -> io::Result<()> {
 
 #[cfg(all(feature = "alloc", not(any(windows, target_os = "wasi"))))]
 #[inline]
-pub(super) fn ret_discarded_char_ptr(raw: *mut c::c_char) -> io::Result<()> {
+pub(super) fn ret_discarded_char_ptr(raw: *mut c_char) -> io::Result<()> {
     if raw.is_null() {
         Err(io::Errno::last_os_error())
     } else {
