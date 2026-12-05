@@ -34,16 +34,19 @@ jobs:
           - build: msrv
             os: ubuntu-latest
             rust: "1.65"
+            rustflags: ""
           - build: stable
             os: ubuntu-latest
             rust: stable
+            rustflags: --cfg criterion
           - build: nightly
             os: ubuntu-latest
             rust: nightly
+            rustflags: --cfg criterion
 
     env:
       # -D warnings is commented out in our install-rust action; re-add it here.
-      RUSTFLAGS: -D warnings -D elided-lifetimes-in-paths --cfg criterion
+      RUSTFLAGS: -D warnings -D elided-lifetimes-in-paths ${{ matrix.rustflags }}
     steps:
     - uses: actions/checkout@v4
       with:
@@ -58,11 +61,6 @@ jobs:
     - uses: ./.github/actions/install-rust
       with:
         toolchain: ${{ matrix.rust }}
-
-    - name: Use specific dependency versions for MSRV compatibility.
-      if: matrix.build == 'msrv'
-      run: |
-        cargo update --package=serde --precise=1.0.228
 
     - run: >
         rustup target add
@@ -581,11 +579,6 @@ jobs:
         ./configure --target-list=${{ matrix.qemu_target }} --prefix=${{ runner.tool_cache }}/qemu --disable-tools --disable-slirp --disable-fdt --disable-capstone --disable-docs
         ninja -C build install
       if: matrix.qemu != '' && matrix.os == 'ubuntu-latest'
-
-    - name: Use specific dependency versions for Rust 1.65 compatibility.
-      if: matrix.rust == '1.65'
-      run: |
-        cargo update --package=serde --precise=1.0.228
 
     - run: |
         cargo test --verbose --features=all-apis --release --workspace -- --nocapture
