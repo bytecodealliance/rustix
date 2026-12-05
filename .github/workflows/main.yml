@@ -29,17 +29,17 @@ jobs:
     runs-on: ${{ matrix.os }}
     strategy:
       matrix:
-        build: [stable, nightly, 1.65]
+        build: [msrv, stable, nightly]
         include:
+          - build: msrv
+            os: ubuntu-latest
+            rust: "1.65"
           - build: stable
             os: ubuntu-latest
             rust: stable
           - build: nightly
             os: ubuntu-latest
             rust: nightly
-          - build: 1.65
-            os: ubuntu-latest
-            rust: 1.65
 
     env:
       # -D warnings is commented out in our install-rust action; re-add it here.
@@ -51,16 +51,16 @@ jobs:
 
     - name: Generate lockfile
       env:
-        # Prefer compatible dependencies for Rust 1.65.
-        CARGO_RESOLVER_INCOMPATIBLE_RUST_VERSIONS: ${{ matrix.rust == '1.65' && 'fallback' || env.CARGO_RESOLVER_INCOMPATIBLE_RUST_VERSIONS }}
+        # Prefer compatible dependencies for MSRV.
+        CARGO_RESOLVER_INCOMPATIBLE_RUST_VERSIONS: ${{ matrix.build == 'msrv' && 'fallback' || env.CARGO_RESOLVER_INCOMPATIBLE_RUST_VERSIONS }}
       run: cargo generate-lockfile
 
     - uses: ./.github/actions/install-rust
       with:
         toolchain: ${{ matrix.rust }}
 
-    - name: Use specific dependency versions for Rust 1.65 compatibility.
-      if: matrix.rust == '1.65'
+    - name: Use specific dependency versions for MSRV compatibility.
+      if: matrix.build == 'msrv'
       run: |
         cargo update --package=serde --precise=1.0.228
 
@@ -90,13 +90,13 @@ jobs:
         aarch64-linux-android
         aarch64-apple-ios
         i686-pc-windows-msvc
-    - if: matrix.rust != '1.65'
+    - if: matrix.build != 'msrv'
       run: >
         rustup target add
         wasm32-wasip1
         wasm32-wasip2
         x86_64-unknown-fuchsia
-    - if: matrix.rust == '1.65'
+    - if: matrix.build == 'msrv'
       run: rustup target add x86_64-fuchsia
 
     - run: cargo check --workspace --release -vv --all-targets
@@ -113,13 +113,13 @@ jobs:
     - run: cargo check --workspace --release -vv --target=x86_64-apple-darwin --features=all-apis --all-targets
     - run: cargo check --workspace --release -vv --target=x86_64-unknown-freebsd --features=all-apis --all-targets
     - run: cargo check --workspace --release -vv --target=x86_64-unknown-netbsd --features=all-apis --all-targets
-    - if: matrix.rust != '1.65'
+    - if: matrix.build != 'msrv'
       run: cargo check --workspace --release -vv --target=wasm32-wasip1 --features=all-apis
-    - if: matrix.rust != '1.65'
+    - if: matrix.build != 'msrv'
       run: cargo check --workspace --release -vv --target=wasm32-wasip2 --features=all-apis
-    - if: matrix.rust != '1.65'
+    - if: matrix.build != 'msrv'
       run: cargo check --workspace --release -vv --target=x86_64-unknown-fuchsia --features=all-apis --all-targets
-    - if: matrix.rust == '1.65'
+    - if: matrix.build == 'msrv'
       run: cargo check --workspace --release -vv --target=x86_64-fuchsia --features=all-apis --all-targets
     - run: cargo check --workspace --release -vv --target=x86_64-unknown-illumos --features=all-apis --all-targets
     - run: cargo check --workspace --release -vv --target=i686-unknown-linux-gnu --features=all-apis --all-targets
