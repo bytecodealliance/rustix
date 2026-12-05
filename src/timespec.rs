@@ -38,7 +38,11 @@ pub type Secs = i64;
 #[cfg(any(
     fix_y2038,
     linux_raw,
-    all(libc, target_arch = "x86_64", target_pointer_width = "32")
+    all(libc, target_arch = "x86_64", target_pointer_width = "32"),
+    // musl's 64-bit `time_t` ABI pads `tv_nsec` to 64 bits on 32-bit targets
+    // (before it on big-endian, after it on little-endian), so a 64-bit
+    // field matches both layouts.
+    all(libc, target_env = "musl", target_pointer_width = "32")
 ))]
 pub type Nsecs = i64;
 
@@ -46,7 +50,8 @@ pub type Nsecs = i64;
 #[cfg(all(
     not(fix_y2038),
     libc,
-    not(all(target_arch = "x86_64", target_pointer_width = "32"))
+    not(all(target_arch = "x86_64", target_pointer_width = "32")),
+    not(all(target_env = "musl", target_pointer_width = "32"))
 ))]
 pub type Nsecs = ffi::c_long;
 
@@ -460,11 +465,49 @@ mod tests {
     }
 
     // Test that our workarounds are not needed.
-    #[cfg(not(fix_y2038))]
+    #[cfg(all(
+        not(fix_y2038),
+        not(all(libc, target_env = "musl", target_pointer_width = "32"))
+    ))]
     #[test]
     fn timespec_layouts() {
         use crate::backend::c;
         check_renamed_struct!(Timespec, timespec, tv_sec, tv_nsec);
+    }
+
+    // On 32-bit musl, libc reads our `Timespec` through `c::timespec`; check
+    // the values it sees rather than the field offsets, which differ on
+    // big-endian because of the padding before `tv_nsec`.
+    #[cfg(all(
+        not(fix_y2038),
+        libc,
+        target_env = "musl",
+        target_pointer_width = "32"
+    ))]
+    #[test]
+    #[allow(deprecated)]
+    fn timespec_musl32_matches_libc() {
+        use crate::backend::c;
+
+        // A 32-bit `time_t` (the `libc` crate default for these targets) can't
+        // hold `Timespec`; that configuration needs a 64-bit `time_t`.
+        if core::mem::size_of::<c::time_t>() != 8 {
+            return;
+        }
+        assert_eq!(
+            core::mem::size_of::<Timespec>(),
+            core::mem::size_of::<c::timespec>()
+        );
+
+        let t = Timespec {
+            tv_sec: 0x1_0000_0002,
+            tv_nsec: 999_999_999,
+        };
+        let ptr = as_libc_timespec_ptr(&t);
+        // SAFETY: `ptr` points to `t`, which has the size of `c::timespec`.
+        let (sec, nsec) = unsafe { ((*ptr).tv_sec, (*ptr).tv_nsec) };
+        assert_eq!(sec as i64, 0x1_0000_0002);
+        assert_eq!(nsec as i64, 999_999_999);
     }
 
     // Test that `Timespec` matches Linux's `__kernel_timespec`.
