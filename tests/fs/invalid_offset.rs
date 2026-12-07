@@ -36,6 +36,7 @@ fn invalid_offset_seek() {
     netbsdlike,
     target_os = "dragonfly",
     target_os = "nto",
+    target_os = "qnx",
     target_os = "redox"
 )))]
 #[test]

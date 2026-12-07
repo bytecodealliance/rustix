@@ -13,6 +13,7 @@ mod dir;
     target_os = "espidf",
     target_os = "horizon",
     target_os = "nto",
+    target_os = "qnx",
     target_os = "redox",
     target_os = "vita",
 )))] // not implemented in libc for NetBSD yet

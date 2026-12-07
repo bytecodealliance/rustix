@@ -98,7 +98,8 @@ fn show<Fd: AsFd>(fd: Fd) -> io::Result<()> {
                 solarish,
                 target_os = "aix",
                 target_os = "haiku",
-                target_os = "nto"
+                target_os = "nto",
+                target_os = "qnx"
             ))]
             if term.input_modes.contains(InputModes::IUCLC) {
                 print!(" IUCLC");
@@ -302,6 +303,7 @@ fn show<Fd: AsFd>(fd: Fd) -> io::Result<()> {
                 target_os = "haiku",
                 target_os = "hurd",
                 target_os = "nto",
+                target_os = "qnx",
             )))]
             println!(
                 "         VSWTC={}",
