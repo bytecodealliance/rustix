@@ -161,6 +161,11 @@ fn test_msync() {
 
         msync(addr, 8192, MsyncFlags::SYNC).unwrap();
         msync(addr, 8192, MsyncFlags::ASYNC).unwrap();
+        let err = msync(null_mut(), 4096, MsyncFlags::SYNC).unwrap_err();
+        assert!(
+            matches!(err, rustix::io::Errno::NOMEM | rustix::io::Errno::INVAL),
+            "unexpected error: {err:?}"
+        );
 
         munmap(addr, 8192).unwrap();
     }
