@@ -11,7 +11,7 @@ use crate::{backend, io};
 use bitflags::bitflags;
 use core::fmt;
 
-#[cfg(target_os = "linux")]
+#[cfg(linux_kernel)]
 use crate::fd::BorrowedFd;
 
 #[cfg(linux_raw)]
@@ -394,13 +394,13 @@ pub enum WaitId<'a> {
     Pgid(Option<Pid>),
 
     /// Wait for a specific process file descriptor.
-    #[cfg(target_os = "linux")]
+    #[cfg(linux_kernel)]
     #[doc(alias = "P_PIDFD")]
     PidFd(BorrowedFd<'a>),
 
-    /// Eat the lifetime for non-Linux platforms.
+    /// Eat the lifetime for platforms without pidfd support.
     #[doc(hidden)]
-    #[cfg(not(target_os = "linux"))]
+    #[cfg(not(linux_kernel))]
     __EatLifetime(core::marker::PhantomData<&'a ()>),
 }
 

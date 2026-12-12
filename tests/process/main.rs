@@ -16,7 +16,7 @@
 mod fcntl_getlk;
 #[cfg(not(target_os = "wasi"))] // WASI doesn't have get[gpu]id.
 mod id;
-#[cfg(target_os = "linux")]
+#[cfg(linux_kernel)]
 mod pidfd;
 #[cfg(linux_kernel)]
 mod prctl;

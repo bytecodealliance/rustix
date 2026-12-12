@@ -23,7 +23,7 @@ use crate::backend::conv::ret_usize;
 use crate::backend::conv::{ret, ret_c_int};
 #[cfg(not(any(target_os = "fuchsia", target_os = "wasi")))]
 use crate::fd::BorrowedFd;
-#[cfg(target_os = "linux")]
+#[cfg(linux_kernel)]
 use crate::fd::{AsRawFd as _, OwnedFd, RawFd};
 #[cfg(any(target_os = "linux", feature = "fs"))]
 use crate::ffi::CStr;
@@ -76,7 +76,7 @@ use crate::process::{Resource, Rlimit};
 )))]
 use crate::process::{WaitId, WaitIdOptions, WaitIdStatus};
 use core::mem::MaybeUninit;
-#[cfg(target_os = "linux")]
+#[cfg(linux_kernel)]
 use {
     super::super::conv::ret_owned_fd, crate::process::PidfdFlags, crate::process::PidfdGetfdFlags,
 };
@@ -402,9 +402,9 @@ pub(crate) fn waitid(id: WaitId<'_>, options: WaitIdOptions) -> io::Result<Optio
         WaitId::All => _waitid_all(options),
         WaitId::Pid(pid) => _waitid_pid(pid, options),
         WaitId::Pgid(pgid) => _waitid_pgid(pgid, options),
-        #[cfg(target_os = "linux")]
+        #[cfg(linux_kernel)]
         WaitId::PidFd(fd) => _waitid_pidfd(fd, options),
-        #[cfg(not(target_os = "linux"))]
+        #[cfg(not(linux_kernel))]
         WaitId::__EatLifetime(_) => unreachable!(),
     }
 }
@@ -487,7 +487,7 @@ fn _waitid_pgid(pgid: Option<Pid>, options: WaitIdOptions) -> io::Result<Option<
     Ok(unsafe { cvt_waitid_status(status) })
 }
 
-#[cfg(target_os = "linux")]
+#[cfg(linux_kernel)]
 #[inline]
 fn _waitid_pidfd(fd: BorrowedFd<'_>, options: WaitIdOptions) -> io::Result<Option<WaitIdStatus>> {
     // `waitid` can return successfully without initializing the struct (no
@@ -606,7 +606,7 @@ pub(crate) unsafe fn procctl(
     ret(c::procctl(idtype, id, option, data))
 }
 
-#[cfg(target_os = "linux")]
+#[cfg(linux_kernel)]
 pub(crate) fn pidfd_open(pid: Pid, flags: PidfdFlags) -> io::Result<OwnedFd> {
     syscall! {
         fn pidfd_open(
@@ -622,7 +622,7 @@ pub(crate) fn pidfd_open(pid: Pid, flags: PidfdFlags) -> io::Result<OwnedFd> {
     }
 }
 
-#[cfg(target_os = "linux")]
+#[cfg(linux_kernel)]
 pub(crate) fn pidfd_send_signal(pidfd: BorrowedFd<'_>, sig: Signal) -> io::Result<()> {
     syscall! {
         fn pidfd_send_signal(
@@ -642,7 +642,7 @@ pub(crate) fn pidfd_send_signal(pidfd: BorrowedFd<'_>, sig: Signal) -> io::Resul
     }
 }
 
-#[cfg(target_os = "linux")]
+#[cfg(linux_kernel)]
 pub(crate) fn pidfd_getfd(
     pidfd: BorrowedFd<'_>,
     targetfd: RawFd,
