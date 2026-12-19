@@ -322,7 +322,7 @@ mod private {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "std"))]
 mod tests {
     #[allow(unused_imports)]
     use super::*;
