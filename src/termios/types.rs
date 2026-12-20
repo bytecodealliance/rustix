@@ -1274,6 +1274,7 @@ impl SpecialCodeIndex {
         target_os = "haiku",
         target_os = "hurd",
         target_os = "nto",
+        target_os = "redox",
     )))]
     pub const VSWTC: Self = Self(c::VSWTC as usize);
 
@@ -1309,7 +1310,7 @@ impl SpecialCodeIndex {
     pub const VEOL2: Self = Self(c::VEOL2 as usize);
 
     /// `VSWTCH`
-    #[cfg(any(solarish, target_os = "haiku", target_os = "nto"))]
+    #[cfg(any(solarish, target_os = "haiku", target_os = "nto", target_os = "redox"))]
     pub const VSWTCH: Self = Self(c::VSWTCH as usize);
 
     /// `VDSUSP`
@@ -1384,6 +1385,7 @@ impl core::fmt::Debug for SpecialCodeIndex {
                 target_os = "haiku",
                 target_os = "hurd",
                 target_os = "nto",
+                target_os = "redox",
             )))]
             Self::VSWTC => write!(f, "VSWTC"),
             Self::VSTART => write!(f, "VSTART"),
@@ -1405,7 +1407,7 @@ impl core::fmt::Debug for SpecialCodeIndex {
             #[cfg(not(target_os = "haiku"))]
             Self::VLNEXT => write!(f, "VLNEXT"),
             Self::VEOL2 => write!(f, "VEOL2"),
-            #[cfg(any(solarish, target_os = "haiku", target_os = "nto"))]
+            #[cfg(any(solarish, target_os = "haiku", target_os = "nto", target_os = "redox"))]
             Self::VSWTCH => write!(f, "VSWTCH"),
             #[cfg(any(
                 bsd,

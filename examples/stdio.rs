@@ -302,6 +302,7 @@ fn show<Fd: AsFd>(fd: Fd) -> io::Result<()> {
                 target_os = "haiku",
                 target_os = "hurd",
                 target_os = "nto",
+                target_os = "redox",
             )))]
             println!(
                 "         VSWTC={}",
