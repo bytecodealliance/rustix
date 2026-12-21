@@ -1641,7 +1641,7 @@ fn libc_statvfs_to_statvfs(from: c::statvfs) -> StatVfs {
         f_bavail: from.f_bavail as u64,
         f_files: from.f_files as u64,
         f_ffree: from.f_ffree as u64,
-        f_favail: from.f_ffree as u64,
+        f_favail: from.f_favail as u64,
         #[cfg(not(target_os = "aix"))]
         f_fsid: from.f_fsid as u64,
         #[cfg(target_os = "aix")]
