@@ -87,7 +87,7 @@ impl Errno {
     /// Returns `None` if the value is outside the range of values that the OS
     /// returns.
     #[inline]
-    pub fn try_from_raw_os_error(raw: i32) -> Option<Self> {
+    pub const fn try_from_raw_os_error(raw: i32) -> Option<Self> {
         Self::try_from_errno(raw as u32)
     }
 
@@ -106,7 +106,7 @@ impl Errno {
     }
 
     /// Convert from a C `errno` value (which is positive) to an `Errno`.
-    fn try_from_errno(raw: u32) -> Option<Self> {
+    const fn try_from_errno(raw: u32) -> Option<Self> {
         if raw == 0 || raw >= 4096 {
             return None;
         }
