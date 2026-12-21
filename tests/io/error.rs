@@ -12,3 +12,12 @@ fn test_error() {
         windows_sys::Win32::Networking::WinSock::WSAEINVAL
     );
 }
+
+#[test]
+fn test_try_from_raw() {
+    assert_eq!(rustix::io::Errno::try_from_raw_os_error(0), None);
+    assert_eq!(
+        rustix::io::Errno::try_from_raw_os_error(libc::EINVAL),
+        Some(rustix::io::Errno::INVAL)
+    );
+}
