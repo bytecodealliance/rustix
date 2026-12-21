@@ -2,6 +2,8 @@
 
 use crate::backend::c;
 use crate::backend::conv::ret;
+#[cfg(target_os = "linux")]
+use crate::backend::conv::ret_c_int;
 #[cfg(any(
     linux_kernel,
     target_os = "freebsd",
@@ -14,6 +16,8 @@ use crate::backend::time::types::LibcItimerspec;
 #[cfg(not(target_os = "wasi"))]
 use crate::clockid::{ClockId, DynamicClockId};
 use crate::io;
+#[cfg(target_os = "linux")]
+use crate::time::{ClockState, Timex, TimexModes, TimexStatus, TimexTime};
 #[cfg(not(fix_y2038))]
 use crate::timespec::as_libc_timespec_mut_ptr;
 #[cfg(not(fix_y2038))]
@@ -516,4 +520,78 @@ fn fix_negative_timespec_nsecs(mut ts: Timespec) -> Timespec {
     ts.tv_sec = sec as _;
     ts.tv_nsec = nsec as _;
     ts
+}
+
+#[cfg(target_os = "linux")]
+pub(crate) fn clock_adjtime(id: ClockId, timex: &mut Timex) -> io::Result<ClockState> {
+    // libc's `struct timex` uses `long` fields where the kernel's
+    // `struct __kernel_timex` uses 64-bit ones, so convert both ways.
+    let mut libc_timex = to_libc_timex(timex)?;
+    let state = unsafe { ret_c_int(c::clock_adjtime(id as c::clockid_t, &mut libc_timex))? };
+    *timex = from_libc_timex(&libc_timex);
+    Ok(ClockState::from_raw(state))
+}
+
+#[cfg(target_os = "linux")]
+#[allow(clippy::useless_conversion)]
+fn to_libc_timex(timex: &Timex) -> io::Result<c::timex> {
+    fn narrow<T: TryFrom<i64>>(value: i64) -> io::Result<T> {
+        value.try_into().map_err(|_| io::Errno::OVERFLOW)
+    }
+
+    // SAFETY: `struct timex` is plain integers, for which zero is valid,
+    // and zero is what the kernel expects in its padding.
+    let mut libc_timex: c::timex = unsafe { core::mem::zeroed() };
+    libc_timex.modes = timex.modes.bits();
+    libc_timex.offset = narrow(timex.offset)?;
+    libc_timex.freq = narrow(timex.freq)?;
+    libc_timex.maxerror = narrow(timex.maxerror)?;
+    libc_timex.esterror = narrow(timex.esterror)?;
+    libc_timex.status = timex.status.bits();
+    libc_timex.constant = narrow(timex.constant)?;
+    libc_timex.precision = narrow(timex.precision)?;
+    libc_timex.tolerance = narrow(timex.tolerance)?;
+    libc_timex.time.tv_sec = narrow(timex.time.tv_sec)?;
+    libc_timex.time.tv_usec = narrow(timex.time.tv_usec)?;
+    libc_timex.tick = narrow(timex.tick)?;
+    libc_timex.ppsfreq = narrow(timex.ppsfreq)?;
+    libc_timex.jitter = narrow(timex.jitter)?;
+    libc_timex.shift = timex.shift;
+    libc_timex.stabil = narrow(timex.stabil)?;
+    libc_timex.jitcnt = narrow(timex.jitcnt)?;
+    libc_timex.calcnt = narrow(timex.calcnt)?;
+    libc_timex.errcnt = narrow(timex.errcnt)?;
+    libc_timex.stbcnt = narrow(timex.stbcnt)?;
+    libc_timex.tai = timex.tai;
+    Ok(libc_timex)
+}
+
+#[cfg(target_os = "linux")]
+#[allow(clippy::useless_conversion)]
+fn from_libc_timex(libc_timex: &c::timex) -> Timex {
+    let mut timex = Timex::default();
+    timex.modes = TimexModes::from_bits_retain(libc_timex.modes);
+    timex.offset = libc_timex.offset.into();
+    timex.freq = libc_timex.freq.into();
+    timex.maxerror = libc_timex.maxerror.into();
+    timex.esterror = libc_timex.esterror.into();
+    timex.status = TimexStatus::from_bits_retain(libc_timex.status);
+    timex.constant = libc_timex.constant.into();
+    timex.precision = libc_timex.precision.into();
+    timex.tolerance = libc_timex.tolerance.into();
+    timex.time = TimexTime {
+        tv_sec: libc_timex.time.tv_sec.into(),
+        tv_usec: libc_timex.time.tv_usec.into(),
+    };
+    timex.tick = libc_timex.tick.into();
+    timex.ppsfreq = libc_timex.ppsfreq.into();
+    timex.jitter = libc_timex.jitter.into();
+    timex.shift = libc_timex.shift;
+    timex.stabil = libc_timex.stabil.into();
+    timex.jitcnt = libc_timex.jitcnt.into();
+    timex.calcnt = libc_timex.calcnt.into();
+    timex.errcnt = libc_timex.errcnt.into();
+    timex.stbcnt = libc_timex.stbcnt.into();
+    timex.tai = libc_timex.tai;
+    timex
 }

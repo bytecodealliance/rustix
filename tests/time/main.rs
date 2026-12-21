@@ -3,6 +3,8 @@
 #![cfg(feature = "time")]
 #![cfg(not(any(windows, target_os = "espidf")))]
 
+#[cfg(target_os = "linux")]
+mod adjtime;
 mod clocks;
 #[cfg(not(any(target_os = "redox", target_os = "wasi")))]
 mod dynamic_clocks;

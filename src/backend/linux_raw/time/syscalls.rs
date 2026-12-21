@@ -5,10 +5,14 @@
 //! See the `rustix::backend` module documentation for details.
 #![allow(unsafe_code, clippy::undocumented_unsafe_blocks)]
 
+#[cfg(target_os = "linux")]
+use crate::backend::conv::{by_mut, ret_c_int};
 use crate::backend::conv::{by_ref, ret, ret_infallible, ret_owned_fd};
 use crate::clockid::ClockId;
 use crate::fd::{BorrowedFd, OwnedFd};
 use crate::io;
+#[cfg(target_os = "linux")]
+use crate::time::{ClockState, Timex};
 use crate::time::{Itimerspec, TimerfdClockId, TimerfdFlags, TimerfdTimerFlags};
 use crate::timespec::Timespec;
 use core::mem::MaybeUninit;
@@ -87,6 +91,22 @@ unsafe fn clock_settime_old(id: ClockId, timespec: Timespec) -> io::Result<()> {
         id,
         by_ref(&old_timespec)
     ))
+}
+
+#[cfg(target_os = "linux")]
+#[inline]
+pub(crate) fn clock_adjtime(id: ClockId, timex: &mut Timex) -> io::Result<ClockState> {
+    // `Timex` has the layout of `struct __kernel_timex`, which
+    // `clock_adjtime64` takes on 32-bit architectures and `clock_adjtime`
+    // takes on 64-bit ones.
+    #[cfg(target_pointer_width = "32")]
+    unsafe {
+        ret_c_int(syscall!(__NR_clock_adjtime64, id, by_mut(timex))).map(ClockState::from_raw)
+    }
+    #[cfg(target_pointer_width = "64")]
+    unsafe {
+        ret_c_int(syscall!(__NR_clock_adjtime, id, by_mut(timex))).map(ClockState::from_raw)
+    }
 }
 
 #[inline]
