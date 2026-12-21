@@ -440,9 +440,17 @@ pub fn reaper_kill(
         rk_pad0: [0; 15],
     };
     unsafe { procctl(PROC_REAP_KILL, process, as_mut_ptr(&mut req).cast())? };
+    // FreeBSD sets `rk_fpid` to -1 when no process failed to be signalled.
+    // Map that no-failure sentinel to `None` instead of passing it to
+    // `Pid::from_raw`, which debug-asserts on negative values and would
+    // otherwise produce a bogus negative `Pid` in release builds.
     Ok(KillResult {
         killed: req.rk_killed as _,
-        first_failed: Pid::from_raw(req.rk_fpid),
+        first_failed: if req.rk_fpid > 0 {
+            Pid::from_raw(req.rk_fpid)
+        } else {
+            None
+        },
     })
 }
 
