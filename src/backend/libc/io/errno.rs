@@ -1120,8 +1120,13 @@ impl Errno {
     #[inline]
     pub const fn try_from_raw_os_error(raw: i32) -> Option<Self> {
         // Unlike the linux_raw backend, we don't know the range of errno
-        // values that libc might use, so we assume any value is valid.
-        Some(Self(raw))
+        // values that libc might use, so we assume any non-zero value is
+        // valid.
+        if raw == 0 {
+            None
+        } else {
+            Some(Self(raw))
+        }
     }
 
     pub(crate) fn last_os_error() -> Self {
