@@ -61,3 +61,27 @@ where
         panic!("{}", std::str::from_utf8(&output.stderr).unwrap());
     }
 }
+
+/// `F_GETLK` reports an open file description lock with an `l_pid` of -1.
+#[cfg(any(target_os = "linux", target_os = "android"))]
+#[test]
+fn test_fcntl_getlk_ofd_lock() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("file");
+    let a = File::create(&path).unwrap();
+    let b = File::open(&path).unwrap();
+
+    let mut ofd: libc::flock = unsafe { core::mem::zeroed() };
+    ofd.l_type = libc::F_WRLCK as _;
+    ofd.l_whence = libc::SEEK_SET as _;
+    assert_eq!(
+        unsafe { libc::fcntl(a.as_raw_fd(), libc::F_OFD_SETLK, &ofd) },
+        0
+    );
+
+    let lock = fcntl_getlk(&b, &Flock::from(FlockType::ReadLock))
+        .unwrap()
+        .unwrap();
+    assert_eq!(lock.typ, FlockType::WriteLock);
+    assert_eq!(lock.pid, None);
+}

@@ -22,7 +22,10 @@ pub struct Flock {
     /// Number of bytes to lock
     pub length: u64,
     /// PID of process blocking our lock. If set to `None`, it refers to the
-    /// current process
+    /// current process, or, from [`fcntl_getlk`], the blocking lock has no
+    /// owning process, as with an open file description lock.
+    ///
+    /// [`fcntl_getlk`]: crate::process::fcntl_getlk
     pub pid: Option<Pid>,
     /// Type of lock
     pub typ: FlockType,
@@ -38,7 +41,7 @@ impl Flock {
             Self {
                 start: raw_fl.l_start as _,
                 length: raw_fl.l_len as _,
-                pid: Pid::from_raw(raw_fl.l_pid),
+                pid: pid_from_raw_flock(raw_fl.l_pid),
                 typ: transmute::<i16, FlockType>(raw_fl.l_type),
                 offset_type: transmute::<i16, FlockOffsetType>(raw_fl.l_whence),
             }
@@ -48,7 +51,7 @@ impl Flock {
             Self {
                 start: raw_fl.l_start as _,
                 length: raw_fl.l_len as _,
-                pid: Pid::from_raw(raw_fl.l_pid),
+                pid: pid_from_raw_flock(raw_fl.l_pid),
                 typ: transmute::<i32, FlockType>(raw_fl.l_type),
                 offset_type: transmute::<i32, FlockOffsetType>(raw_fl.l_whence),
             }
@@ -63,6 +66,16 @@ impl Flock {
         f.l_type = self.typ as _;
         f.l_whence = self.offset_type as _;
         f
+    }
+}
+
+/// `F_GETLK` reports an open file description lock with an `l_pid` of -1.
+#[cfg(not(target_os = "horizon"))]
+const fn pid_from_raw_flock(raw: crate::pid::RawPid) -> Option<Pid> {
+    if raw > 0 {
+        Pid::from_raw(raw)
+    } else {
+        None
     }
 }
 
