@@ -281,10 +281,9 @@ jobs:
             aarch64-linux-1.65,
             riscv64-linux-1.65,
             s390x-linux-1.65,
-            powerpc64le-linux,
             powerpc64le-linux-1.65,
             arm-linux-1.65,
-            xcode-27
+            xcode-27,
             macos-26-intel,
             macos-26,
             macos-15-intel,
