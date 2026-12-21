@@ -11,6 +11,7 @@ bitflags::bitflags! {
     #[derive(Copy, Clone, Eq, PartialEq, Hash, Debug)]
     pub struct PidfdFlags: ffi::c_uint {
         /// `PIDFD_NONBLOCK`
+        #[cfg(target_os = "linux")]
         const NONBLOCK = backend::c::PIDFD_NONBLOCK;
 
         /// <https://docs.rs/bitflags/*/bitflags/#externally-defined-flags>
