@@ -5,7 +5,7 @@
 //! See the `rustix::backend` module documentation for details.
 #![allow(unsafe_code, clippy::undocumented_unsafe_blocks)]
 
-use crate::backend::conv::{by_ref, ret, ret_infallible, ret_owned_fd};
+use crate::backend::conv::{by_ref, ret, ret_owned_fd};
 use crate::clockid::ClockId;
 use crate::fd::{BorrowedFd, OwnedFd};
 use crate::io;
@@ -36,7 +36,7 @@ pub(crate) fn clock_getres(id: ClockId) -> Timespec {
     #[cfg(target_pointer_width = "64")]
     unsafe {
         let mut result = MaybeUninit::<Timespec>::uninit();
-        ret_infallible(syscall!(__NR_clock_getres, id, &mut result));
+        ret(syscall!(__NR_clock_getres, id, &mut result)).unwrap();
         result.assume_init()
     }
 }
@@ -44,7 +44,7 @@ pub(crate) fn clock_getres(id: ClockId) -> Timespec {
 #[cfg(target_pointer_width = "32")]
 unsafe fn clock_getres_old(id: ClockId, result: &mut MaybeUninit<Timespec>) {
     let mut old_result = MaybeUninit::<__kernel_old_timespec>::uninit();
-    ret_infallible(syscall!(__NR_clock_getres, id, &mut old_result));
+    ret(syscall!(__NR_clock_getres, id, &mut old_result)).unwrap();
     let old_result = old_result.assume_init();
     result.write(Timespec {
         tv_sec: old_result.tv_sec.into(),
