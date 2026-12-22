@@ -66,18 +66,15 @@ pub struct FdSetElement(pub(crate) usize);
 /// `select(nfds, readfds, writefds, exceptfds, timeout)`—Wait for events on
 /// sets of file descriptors.
 ///
-/// `readfds`, `writefds`, `exceptfds` must point to arrays of `FdSetElement`
-/// containing at least `nfds.div_ceil(size_of::<FdSetElement>())` elements.
-///
 /// If an unsupported timeout is passed, this function fails with
 /// [`io::Errno::INVAL`].
 ///
 /// This `select` wrapper differs from POSIX in that `nfds` is not limited to
 /// `FD_SETSIZE`. Instead of using the fixed-sized `fd_set` type, this function
-/// takes raw pointers to arrays of `fd_set_num_elements(max_fd + 1, num_fds)`,
-/// where `max_fd` is the maximum value of any fd that will be inserted into
-/// the set, and `num_fds` is the maximum number of fds that will be inserted
-/// into the set.
+/// expects `readfds`, `writefds`, and `exceptfds`, when present, to be slices
+/// of length `fd_set_num_elements(max_fd + 1, num_fds)`, where `max_fd` is the
+/// maximum value of any fd that will be inserted into the set, and `num_fds`
+/// is the maximum number of fds that will be inserted into the set.
 ///
 /// In particular, on Apple platforms, this function behaves as if
 /// `_DARWIN_UNLIMITED_SELECT` were predefined.
@@ -129,6 +126,9 @@ pub unsafe fn select(
 const BITS: usize = size_of::<FdSetElement>() * 8;
 
 /// Set `fd` in the set pointed to by `fds`.
+///
+/// The length of `fds` must be the length returned by an appropriate
+/// call to `fd_set_num_elements`.
 #[doc(alias = "FD_SET")]
 #[inline]
 pub fn fd_set_insert(fds: &mut [FdSetElement], fd: RawFd) {
@@ -140,6 +140,11 @@ pub fn fd_set_insert(fds: &mut [FdSetElement], fd: RawFd) {
 
     #[cfg(any(windows, target_os = "wasi"))]
     {
+        #[cfg(any(windows, target_os = "wasi"))]
+        assert!(fds.len() * size_of::<FdSetElement>() >= size_of::<FD_SET>());
+
+        // SAFETY: We just asserted above that `fds` holds at least enough
+        // elements to represent an `FD_SET`.`
         let set = unsafe { &mut *fds.as_mut_ptr().cast::<FD_SET>() };
         let fd_count = set.fd_count;
         let fd_array = &set.fd_array[..fd_count as usize];
@@ -153,6 +158,9 @@ pub fn fd_set_insert(fds: &mut [FdSetElement], fd: RawFd) {
 }
 
 /// Clear `fd` in the set pointed to by `fds`.
+///
+/// The length of `fds` must be the length returned by an appropriate
+/// call to `fd_set_num_elements`.
 #[doc(alias = "FD_CLR")]
 #[inline]
 pub fn fd_set_remove(fds: &mut [FdSetElement], fd: RawFd) {
@@ -164,6 +172,11 @@ pub fn fd_set_remove(fds: &mut [FdSetElement], fd: RawFd) {
 
     #[cfg(any(windows, target_os = "wasi"))]
     {
+        #[cfg(any(windows, target_os = "wasi"))]
+        assert!(fds.len() * size_of::<FdSetElement>() >= size_of::<FD_SET>());
+
+        // SAFETY: We just asserted above that `fds` holds at least enough
+        // elements to represent an `FD_SET`.`
         let set = unsafe { &mut *fds.as_mut_ptr().cast::<FD_SET>() };
         let fd_count = set.fd_count;
         let fd_array = &set.fd_array[..fd_count as usize];
@@ -176,6 +189,9 @@ pub fn fd_set_remove(fds: &mut [FdSetElement], fd: RawFd) {
 }
 
 /// Compute the minimum `nfds` value needed for the set pointed to by `fds`.
+///
+/// The length of `fds` must be the length returned by an appropriate
+/// call to `fd_set_num_elements`.
 #[inline]
 pub fn fd_set_bound(fds: &[FdSetElement]) -> RawFd {
     #[cfg(not(any(windows, target_os = "wasi")))]
@@ -190,6 +206,11 @@ pub fn fd_set_bound(fds: &[FdSetElement]) -> RawFd {
 
     #[cfg(any(windows, target_os = "wasi"))]
     {
+        #[cfg(any(windows, target_os = "wasi"))]
+        assert!(fds.len() * size_of::<FdSetElement>() >= size_of::<FD_SET>());
+
+        // SAFETY: We just asserted above that `fds` holds at least enough
+        // elements to represent an `FD_SET`.`
         let set = unsafe { &*fds.as_ptr().cast::<FD_SET>() };
         let fd_count = set.fd_count;
         let fd_array = &set.fd_array[..fd_count as usize];
@@ -286,6 +307,9 @@ pub struct FdSetIter<'a> {
 impl<'a> FdSetIter<'a> {
     /// Construct a `FdSetIter` for the given set.
     pub fn new(fds: &'a [FdSetElement]) -> Self {
+        #[cfg(any(windows, target_os = "wasi"))]
+        assert!(fds.len() * size_of::<FdSetElement>() >= size_of::<FD_SET>());
+
         Self { current: 0, fds }
     }
 }
@@ -327,6 +351,8 @@ impl<'a> Iterator for FdSetIter<'a> {
     fn next(&mut self) -> Option<Self::Item> {
         let current = self.current;
 
+        // SAFETY: In `new`, we asserted above that `fds` holds at least enough
+        // elements to represent an `FD_SET`.`
         let set = unsafe { &*self.fds.as_ptr().cast::<FD_SET>() };
         let fd_count = set.fd_count;
         let fd_array = &set.fd_array[..fd_count as usize];
