@@ -136,13 +136,7 @@ fn show<Fd: AsFd>(fd: Fd) -> io::Result<()> {
             if term.output_modes.contains(OutputModes::OPOST) {
                 print!(" OPOST");
             }
-            #[cfg(not(any(
-                apple,
-                freebsdlike,
-                target_os = "aix",
-                target_os = "netbsd",
-                target_os = "redox"
-            )))]
+            #[cfg(not(any(apple, freebsdlike, target_os = "netbsd", target_os = "redox")))]
             if term.output_modes.contains(OutputModes::OLCUC) {
                 print!(" OLCUC");
             }
