@@ -81,6 +81,40 @@ fn test_termios_winsize() {
     assert_eq!(check_sizes.ws_ypixel, sizes.ws_ypixel);
 }
 
+// Every `OptionalActions` value must map to a valid `TCSETS*` request. On MIPS
+// the glibc and musl values of `TCSANOW` differ.
+#[cfg(not(target_os = "illumos"))]
+#[test]
+fn test_termios_optional_actions() {
+    use rustix::pty::*;
+    use rustix::termios::*;
+
+    let pty = match openpt(OpenptFlags::empty()) {
+        Ok(pty) => pty,
+        Err(rustix::io::Errno::NOSYS) => return,
+        Err(err) => panic!("{:?}", err),
+    };
+    let mut tio = match tcgetattr(&pty) {
+        Ok(tio) => tio,
+        Err(rustix::io::Errno::NOSYS) => return,
+        #[cfg(apple)]
+        Err(rustix::io::Errno::NOTTY) => return,
+        Err(err) => panic!("{:?}", err),
+    };
+
+    for action in [
+        OptionalActions::Now,
+        OptionalActions::Drain,
+        OptionalActions::Flush,
+    ] {
+        tio.local_modes.toggle(LocalModes::ECHO);
+        let expected = tio.local_modes.contains(LocalModes::ECHO);
+        tcsetattr(&pty, action, &tio).unwrap();
+        let new_tio = tcgetattr(&pty).unwrap();
+        assert_eq!(new_tio.local_modes.contains(LocalModes::ECHO), expected);
+    }
+}
+
 // Disable on illumos where `tcgetattr` doesn't appear to support
 // pseudoterminals.
 #[cfg(not(target_os = "illumos"))]

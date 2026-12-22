@@ -244,13 +244,17 @@ pub(crate) fn tcsetattr(
             .copy_from_slice(&termios.special_codes.0[..nccs]);
 
         // Translate from `optional_actions` into a `TCSETS2` ioctl request
-        // code. On MIPS, `optional_actions` has `TCSETS` added to it.
+        // code. On MIPS with glibc, `optional_actions` has `TCSETS` added to
+        // it; musl defines `TCSANOW` as 0 on every architecture.
         let request = c::TCSETS2 as c::c_ulong
-            + if cfg!(any(
-                target_arch = "mips",
-                target_arch = "mips32r6",
-                target_arch = "mips64",
-                target_arch = "mips64r6"
+            + if cfg!(all(
+                any(
+                    target_arch = "mips",
+                    target_arch = "mips32r6",
+                    target_arch = "mips64",
+                    target_arch = "mips64r6"
+                ),
+                not(target_env = "musl")
             )) {
                 optional_actions as c::c_ulong - c::TCSETS as c::c_ulong
             } else {
@@ -305,12 +309,16 @@ fn tcsetattr_fallback(
     }
 
     // Translate from `optional_actions` into a `TCSETS` ioctl request code. On
-    // MIPS, `optional_actions` already has `TCSETS` added to it.
-    let request = if cfg!(any(
-        target_arch = "mips",
-        target_arch = "mips32r6",
-        target_arch = "mips64",
-        target_arch = "mips64r6"
+    // MIPS with glibc, `optional_actions` already has `TCSETS` added to it;
+    // musl defines `TCSANOW` as 0 on every architecture.
+    let request = if cfg!(all(
+        any(
+            target_arch = "mips",
+            target_arch = "mips32r6",
+            target_arch = "mips64",
+            target_arch = "mips64r6"
+        ),
+        not(target_env = "musl")
     )) {
         optional_actions as c::c_ulong
     } else {
