@@ -25,7 +25,7 @@ pub struct Flock {
     /// current process, or, from [`fcntl_getlk`], the blocking lock has no
     /// owning process, as with an open file description lock.
     ///
-    /// [`fcntl_getlk`]: crate::process::fcntl_getlk
+    /// [`fcntl_getlk`]: crate::process::fcntl_getlk()
     pub pid: Option<Pid>,
     /// Type of lock
     pub typ: FlockType,
