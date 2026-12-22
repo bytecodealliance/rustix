@@ -1,6 +1,6 @@
 //! Platform-agnostic support types.
 //!
-//! Copied from https://github.com/rust-lang/libc/blob/008f905256d27eb5dd416d0976678ee6c2855554/src/types.rs
+//! Copied from <https://github.com/rust-lang/libc/blob/008f905256d27eb5dd416d0976678ee6c2855554/src/types.rs>
 
 use core::fmt;
 use core::mem::MaybeUninit;
