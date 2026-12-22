@@ -75,6 +75,7 @@ pub(crate) fn exe_phdrs() -> (*const c_void, usize, usize) {
 
 /// `AT_SYSINFO_EHDR` isn't present on all platforms in all configurations, so
 /// if we don't see it, this function returns a null pointer.
+#[cfg(not(feature = "no-vdso"))]
 #[inline]
 pub(in super::super) fn sysinfo_ehdr() -> *const Elf_Ehdr {
     SYSINFO_EHDR.load(Ordering::Relaxed)

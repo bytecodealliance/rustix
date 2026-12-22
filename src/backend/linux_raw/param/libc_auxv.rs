@@ -10,6 +10,7 @@ use crate::backend::c;
 use crate::ffi::CStr;
 #[cfg(not(feature = "runtime"))]
 use core::ptr::null;
+#[cfg(not(feature = "no-vdso"))]
 use linux_raw_sys::elf::*;
 
 // `getauxval` wasn't supported in glibc until 2.16. Also this lets us use
@@ -38,6 +39,7 @@ const AT_RANDOM: c::c_ulong = 25;
 const AT_HWCAP2: c::c_ulong = 26;
 const AT_SECURE: c::c_ulong = 23;
 const AT_EXECFN: c::c_ulong = 31;
+#[cfg(not(feature = "no-vdso"))]
 const AT_SYSINFO_EHDR: c::c_ulong = 33;
 const AT_MINSIGSTKSZ: c::c_ulong = 51;
 
@@ -143,6 +145,7 @@ pub(crate) fn exe_phdrs() -> (*const c::c_void, usize, usize) {
 
 /// `AT_SYSINFO_EHDR` isn't present on all platforms in all configurations, so
 /// if we don't see it, this function returns a null pointer.
+#[cfg(not(feature = "no-vdso"))]
 #[inline]
 pub(in super::super) fn sysinfo_ehdr() -> *const Elf_Ehdr {
     #[cfg(not(feature = "runtime"))]
@@ -184,6 +187,7 @@ mod tests {
         static_assertions::const_assert_eq!(self::AT_HWCAP2, ::libc::AT_HWCAP2);
         static_assertions::const_assert_eq!(self::AT_EXECFN, ::libc::AT_EXECFN);
         static_assertions::const_assert_eq!(self::AT_SECURE, ::libc::AT_SECURE);
+        #[cfg(not(feature = "no-vdso"))]
         static_assertions::const_assert_eq!(self::AT_SYSINFO_EHDR, ::libc::AT_SYSINFO_EHDR);
         static_assertions::const_assert_eq!(self::AT_MINSIGSTKSZ, ::libc::AT_MINSIGSTKSZ);
         #[cfg(feature = "runtime")]

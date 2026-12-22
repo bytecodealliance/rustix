@@ -209,6 +209,11 @@ use-libc-auxv = []
 # general-purpose use.
 use-explicitly-provided-auxv = []
 
+# Never use the vDSO. With this, the linux_raw backend makes plain system
+# calls for `clock_gettime` and `sched_getcpu`, and, on 32-bit x86, `int 0x80`
+# instead of `__kernel_vsyscall`. Linux only.
+no-vdso = []
+
 # OS compatibility features
 
 # Specialize for Linux 4.11 or later

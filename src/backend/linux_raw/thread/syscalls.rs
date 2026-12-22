@@ -468,25 +468,32 @@ pub(crate) fn setgroups_thread(gids: &[crate::ugid::Gid]) -> io::Result<()> {
 }
 
 // `sched_getcpu` has special optimizations via the vDSO on some architectures.
-#[cfg(any(
-    target_arch = "x86_64",
-    target_arch = "x86",
-    target_arch = "riscv64",
-    target_arch = "powerpc",
-    target_arch = "powerpc64",
-    target_arch = "s390x"
+#[cfg(all(
+    not(feature = "no-vdso"),
+    any(
+        target_arch = "x86_64",
+        target_arch = "x86",
+        target_arch = "riscv64",
+        target_arch = "powerpc",
+        target_arch = "powerpc64",
+        target_arch = "s390x"
+    )
 ))]
 pub(crate) use crate::backend::vdso_wrappers::sched_getcpu;
 
-// `sched_getcpu` on platforms without a vDSO entry for it.
-#[cfg(not(any(
-    target_arch = "x86_64",
-    target_arch = "x86",
-    target_arch = "riscv64",
-    target_arch = "powerpc",
-    target_arch = "powerpc64",
-    target_arch = "s390x"
-)))]
+// `sched_getcpu` on platforms without a vDSO entry for it, or with the
+// `no-vdso` feature.
+#[cfg(any(
+    feature = "no-vdso",
+    not(any(
+        target_arch = "x86_64",
+        target_arch = "x86",
+        target_arch = "riscv64",
+        target_arch = "powerpc",
+        target_arch = "powerpc64",
+        target_arch = "s390x"
+    ))
+))]
 #[inline]
 pub(crate) fn sched_getcpu() -> usize {
     let mut cpu = MaybeUninit::<u32>::uninit();
