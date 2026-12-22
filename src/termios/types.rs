@@ -1149,6 +1149,14 @@ pub mod speed {
 #[derive(Clone)]
 pub struct SpecialCodes(pub(crate) [c::cc_t; c::NCCS as usize]);
 
+impl SpecialCodes {
+    /// Returns the number of special control codes.
+    #[inline]
+    pub const fn len(&self) -> usize {
+        self.0.len()
+    }
+}
+
 impl core::ops::Index<SpecialCodeIndex> for SpecialCodes {
     type Output = u8;
 
