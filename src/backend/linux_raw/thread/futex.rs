@@ -49,6 +49,8 @@ bitflags::bitflags! {
 }
 
 /// `FUTEX_*` operations for use with the futex syscall wrappers.
+///
+/// `FUTEX_FD` is excluded because it was removed from Linux 2.6.26.
 #[derive(Debug, Copy, Clone, Eq, PartialEq)]
 #[repr(u32)]
 pub(crate) enum Operation {
@@ -56,8 +58,6 @@ pub(crate) enum Operation {
     Wait = linux_raw_sys::general::FUTEX_WAIT,
     /// `FUTEX_WAKE`
     Wake = linux_raw_sys::general::FUTEX_WAKE,
-    /// `FUTEX_FD`
-    Fd = linux_raw_sys::general::FUTEX_FD,
     /// `FUTEX_REQUEUE`
     Requeue = linux_raw_sys::general::FUTEX_REQUEUE,
     /// `FUTEX_CMP_REQUEUE`

@@ -33,7 +33,7 @@ use core::sync::atomic::AtomicU32;
 
 use crate::backend::thread::futex::Operation;
 use crate::backend::thread::syscalls::{futex_timeout, futex_val2};
-use crate::fd::{FromRawFd as _, OwnedFd, RawFd};
+use crate::fd::OwnedFd;
 use crate::types::Padding;
 use crate::{backend, io};
 
@@ -90,8 +90,8 @@ pub fn wake(uaddr: &AtomicU32, flags: Flags, val: u32) -> io::Result<usize> {
 
 /// `syscall(SYS_futex, uaddr, FUTEX_FD, val, NULL, NULL, 0)`
 ///
-/// This is a very low-level feature for implementing synchronization
-/// primitives. See the references links.
+/// This function always fails, because the `FUTEX_FD` feature was removed in
+/// Linux 2.6.26, which is older than the oldest version supported by rustix.
 ///
 /// # References
 ///  - [Linux `futex` system call]
@@ -100,15 +100,12 @@ pub fn wake(uaddr: &AtomicU32, flags: Flags, val: u32) -> io::Result<usize> {
 /// [Linux `futex` system call]: https://man7.org/linux/man-pages/man2/futex.2.html
 /// [Linux `futex` feature]: https://man7.org/linux/man-pages/man7/futex.7.html
 #[inline]
-pub fn fd(uaddr: &AtomicU32, flags: Flags, val: u32) -> io::Result<OwnedFd> {
-    // SAFETY: The raw pointers come from references or null.
-    unsafe {
-        futex_val2(uaddr, Operation::Fd, flags, val, 0, ptr::null(), 0).map(|val| {
-            let fd = val as RawFd;
-            debug_assert_eq!(fd as usize, val, "return value should be a valid fd");
-            OwnedFd::from_raw_fd(fd)
-        })
-    }
+#[deprecated(
+    since = "1.1.7",
+    note = "Linux no longer supports `FUTEX_FD` since Linux 2.6.26."
+)]
+pub fn fd(_uaddr: &AtomicU32, _flags: Flags, _val: u32) -> io::Result<OwnedFd> {
+    Err(io::Errno::NOSYS)
 }
 
 /// `syscall(SYS_futex, uaddr, FUTEX_REQUEUE, val, val2, uaddr2, 0)`
