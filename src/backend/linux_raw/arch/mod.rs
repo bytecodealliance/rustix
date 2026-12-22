@@ -58,12 +58,12 @@ pub(in crate::backend) use self::asm as choose;
 // On 32-bit x86, use vDSO wrappers for all syscalls. We could use the
 // architecture syscall instruction (`int 0x80`), but the vDSO
 // `__kernel_vsyscall` mechanism is much faster.
-#[cfg(target_arch = "x86")]
+#[cfg(all(target_arch = "x86", not(feature = "no-vdso")))]
 pub(in crate::backend) use super::vdso_wrappers::x86_via_vdso as choose;
 
-// This would be the code for always using `int 0x80` on 32-bit x86.
-//#[cfg(target_arch = "x86")]
-//pub(in crate::backend) use self::asm as choose;
+// With the `no-vdso` feature, 32-bit x86 always uses `int 0x80`.
+#[cfg(all(target_arch = "x86", feature = "no-vdso"))]
+pub(in crate::backend) use self::asm as choose;
 
 // Macros for invoking system calls.
 //

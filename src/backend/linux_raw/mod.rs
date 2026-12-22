@@ -18,9 +18,15 @@
 mod arch;
 mod conv;
 mod reg;
-#[cfg(any(feature = "time", feature = "thread", target_arch = "x86"))]
+#[cfg(all(
+    not(feature = "no-vdso"),
+    any(feature = "time", feature = "thread", target_arch = "x86")
+))]
 mod vdso;
-#[cfg(any(feature = "time", feature = "thread", target_arch = "x86"))]
+#[cfg(all(
+    not(feature = "no-vdso"),
+    any(feature = "time", feature = "thread", target_arch = "x86")
+))]
 mod vdso_wrappers;
 
 #[cfg(feature = "event")]

@@ -139,6 +139,7 @@ pub(crate) fn exe_phdrs() -> (*const c::c_void, usize, usize) {
 ///
 /// And, this function returns a null pointer, rather than panicking, if the
 /// auxv records can't be read.
+#[cfg(not(feature = "no-vdso"))]
 #[inline]
 pub(in super::super) fn sysinfo_ehdr() -> *const Elf_Ehdr {
     let mut ehdr = SYSINFO_EHDR.load(Relaxed);
@@ -271,6 +272,7 @@ fn init_auxv() {
 
 /// Like `init_auxv`, but don't panic if an error is encountered. The caller
 /// must be prepared for initialization to be skipped.
+#[cfg(not(feature = "no-vdso"))]
 #[cold]
 fn maybe_init_auxv() {
     let _ = init_auxv_impl();

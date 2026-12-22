@@ -16,9 +16,98 @@ use core::mem::MaybeUninit;
 use linux_raw_sys::general::itimerspec as __kernel_old_itimerspec;
 #[cfg(target_pointer_width = "32")]
 use linux_raw_sys::general::timespec as __kernel_old_timespec;
+#[cfg(feature = "no-vdso")]
+use {
+    crate::backend::c, crate::backend::conv::c_int, crate::clockid::DynamicClockId,
+    linux_raw_sys::general::__kernel_clockid_t,
+};
 
 // `clock_gettime` has special optimizations via the vDSO.
+#[cfg(not(feature = "no-vdso"))]
 pub(crate) use crate::backend::vdso_wrappers::{clock_gettime, clock_gettime_dynamic};
+
+// `clock_gettime` with the `no-vdso` feature: a plain system call.
+#[cfg(feature = "no-vdso")]
+#[inline]
+#[must_use]
+pub(crate) fn clock_gettime(id: ClockId) -> Timespec {
+    let mut result = MaybeUninit::<Timespec>::uninit();
+    unsafe {
+        // The `ClockId` enum only contains clocks which never fail, but they
+        // can still fail on uncommon kernel configs, so check, as the vDSO
+        // path does.
+        let r = clock_gettime_via_syscall(id as __kernel_clockid_t, &mut result);
+        assert!(r.is_ok());
+        result.assume_init()
+    }
+}
+
+#[cfg(feature = "no-vdso")]
+#[inline]
+pub(crate) fn clock_gettime_dynamic(id: DynamicClockId<'_>) -> io::Result<Timespec> {
+    let id = match id {
+        DynamicClockId::Known(id) => id as __kernel_clockid_t,
+
+        DynamicClockId::Dynamic(fd) => {
+            // See `FD_TO_CLOCKID` in Linux's `clock_gettime` documentation.
+            use crate::backend::fd::AsRawFd as _;
+            const CLOCKFD: i32 = 3;
+            ((!fd.as_raw_fd() << 3) | CLOCKFD) as __kernel_clockid_t
+        }
+
+        DynamicClockId::RealtimeAlarm => c::CLOCK_REALTIME_ALARM as __kernel_clockid_t,
+        DynamicClockId::Tai => c::CLOCK_TAI as __kernel_clockid_t,
+        DynamicClockId::Boottime => c::CLOCK_BOOTTIME as __kernel_clockid_t,
+        DynamicClockId::BoottimeAlarm => c::CLOCK_BOOTTIME_ALARM as __kernel_clockid_t,
+    };
+
+    let mut result = MaybeUninit::<Timespec>::uninit();
+    unsafe {
+        clock_gettime_via_syscall(id, &mut result)?;
+        Ok(result.assume_init())
+    }
+}
+
+#[cfg(feature = "no-vdso")]
+#[cfg(target_pointer_width = "32")]
+unsafe fn clock_gettime_via_syscall(
+    id: __kernel_clockid_t,
+    result: &mut MaybeUninit<Timespec>,
+) -> io::Result<()> {
+    match ret(syscall!(__NR_clock_gettime64, c_int(id), &mut *result)) {
+        Err(io::Errno::NOSYS) => clock_gettime_old(id, result),
+        otherwise => otherwise,
+    }
+}
+
+#[cfg(feature = "no-vdso")]
+#[cfg(target_pointer_width = "32")]
+unsafe fn clock_gettime_old(
+    id: __kernel_clockid_t,
+    result: &mut MaybeUninit<Timespec>,
+) -> io::Result<()> {
+    // Ordinarily `rustix` doesn't like to emulate system calls, but in the
+    // case of time APIs, it's specific to Linux, specific to 32-bit
+    // architectures *and* specific to old kernel versions, and it's not that
+    // hard to fix up here, so that no other code needs to worry about this.
+    let mut old_result = MaybeUninit::<__kernel_old_timespec>::uninit();
+    ret(syscall!(__NR_clock_gettime, c_int(id), &mut old_result))?;
+    let old_result = old_result.assume_init();
+    result.write(Timespec {
+        tv_sec: old_result.tv_sec.into(),
+        tv_nsec: old_result.tv_nsec.into(),
+    });
+    Ok(())
+}
+
+#[cfg(feature = "no-vdso")]
+#[cfg(target_pointer_width = "64")]
+unsafe fn clock_gettime_via_syscall(
+    id: __kernel_clockid_t,
+    result: &mut MaybeUninit<Timespec>,
+) -> io::Result<()> {
+    ret(syscall!(__NR_clock_gettime, c_int(id), result))
+}
 
 #[inline]
 #[must_use]

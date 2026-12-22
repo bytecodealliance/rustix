@@ -15,9 +15,11 @@
 use crate::backend::reg::{
     ArgReg, FromAsm, RetReg, SyscallNumber, ToAsm as _, A0, A1, A2, A3, A4, A5, R0,
 };
+#[cfg(not(feature = "no-vdso"))]
 use crate::backend::vdso_wrappers::SyscallType;
 use core::arch::asm;
 
+#[cfg(not(feature = "no-vdso"))]
 #[inline]
 pub(in crate::backend) unsafe fn indirect_syscall0(
     callee: SyscallType,
@@ -32,6 +34,7 @@ pub(in crate::backend) unsafe fn indirect_syscall0(
     FromAsm::from_asm(r0)
 }
 
+#[cfg(not(feature = "no-vdso"))]
 #[inline]
 pub(in crate::backend) unsafe fn indirect_syscall1(
     callee: SyscallType,
@@ -48,6 +51,7 @@ pub(in crate::backend) unsafe fn indirect_syscall1(
     FromAsm::from_asm(r0)
 }
 
+#[cfg(not(feature = "no-vdso"))]
 #[inline]
 pub(in crate::backend) unsafe fn indirect_syscall1_noreturn(
     callee: SyscallType,
@@ -64,6 +68,7 @@ pub(in crate::backend) unsafe fn indirect_syscall1_noreturn(
     )
 }
 
+#[cfg(not(feature = "no-vdso"))]
 #[inline]
 pub(in crate::backend) unsafe fn indirect_syscall2(
     callee: SyscallType,
@@ -82,6 +87,7 @@ pub(in crate::backend) unsafe fn indirect_syscall2(
     FromAsm::from_asm(r0)
 }
 
+#[cfg(not(feature = "no-vdso"))]
 #[inline]
 pub(in crate::backend) unsafe fn indirect_syscall3(
     callee: SyscallType,
@@ -102,6 +108,7 @@ pub(in crate::backend) unsafe fn indirect_syscall3(
     FromAsm::from_asm(r0)
 }
 
+#[cfg(not(feature = "no-vdso"))]
 #[inline]
 pub(in crate::backend) unsafe fn indirect_syscall4(
     callee: SyscallType,
@@ -132,6 +139,7 @@ pub(in crate::backend) unsafe fn indirect_syscall4(
     FromAsm::from_asm(r0)
 }
 
+#[cfg(not(feature = "no-vdso"))]
 #[inline]
 pub(in crate::backend) unsafe fn indirect_syscall5(
     callee: SyscallType,
@@ -164,6 +172,7 @@ pub(in crate::backend) unsafe fn indirect_syscall5(
     FromAsm::from_asm(r0)
 }
 
+#[cfg(not(feature = "no-vdso"))]
 #[inline]
 pub(in crate::backend) unsafe fn indirect_syscall6(
     callee: SyscallType,
