@@ -1,7 +1,12 @@
 // `ioctl_fionread` on Windows doesn't work on files.
 #[cfg(all(
     feature = "std",
-    not(any(windows, target_os = "cygwin", target_os = "haiku"))
+    not(any(
+        windows,
+        target_os = "cygwin",
+        target_os = "hermit",
+        target_os = "haiku"
+    ))
 ))]
 #[test]
 fn test_ioctls() {

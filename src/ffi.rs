@@ -14,3 +14,6 @@ pub use core::ffi::{
 
 #[cfg(not(windows))]
 pub use core::ffi::{CStr, FromBytesWithNulError};
+
+pub use isize as c_ssize_t;
+pub use usize as c_size_t;
