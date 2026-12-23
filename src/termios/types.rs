@@ -1149,6 +1149,20 @@ pub mod speed {
 #[derive(Clone)]
 pub struct SpecialCodes(pub(crate) [c::cc_t; c::NCCS as usize]);
 
+impl SpecialCodes {
+    /// Returns a slice of the underlying `cc_t` values.
+    #[inline]
+    pub fn as_raw_slice(&self) -> &[c::cc_t] {
+        &self.0
+    }
+
+    /// Returns a mutable slice of the underlying `cc_t` values.
+    #[inline]
+    pub fn as_raw_mut_slice(&mut self) -> &mut [c::cc_t] {
+        &mut self.0
+    }
+}
+
 impl core::ops::Index<SpecialCodeIndex> for SpecialCodes {
     type Output = u8;
 
