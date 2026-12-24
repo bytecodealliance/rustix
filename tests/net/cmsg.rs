@@ -131,3 +131,67 @@ fn test_truncated_scm_rights() {
     // Dropping the buffer drains it again; that shouldn't panic either.
     drop(cmsg_buffer);
 }
+
+/// Test that the last control message is received when the buffer ends right
+/// after it, with no room for its alignment padding.
+#[cfg(all(linux_kernel, feature = "pipe"))]
+#[test]
+fn test_last_message_without_padding() {
+    use rustix::fd::{AsFd, RawFd};
+    use rustix::io::{read, IoSlice, IoSliceMut};
+    use rustix::net::{
+        recvmsg, sendmsg, socketpair, sockopt, AddressFamily, RecvAncillaryBuffer,
+        RecvAncillaryMessage, RecvFlags, SendAncillaryBuffer, SendAncillaryMessage, SendFlags,
+        SocketFlags, SocketType,
+    };
+    use rustix::pipe::{pipe_with, PipeFlags};
+    use std::mem::{size_of, MaybeUninit};
+
+    #[repr(align(8))]
+    struct Space([MaybeUninit<u8>; 128]);
+
+    let (tx, rx) = socketpair(
+        AddressFamily::UNIX,
+        SocketType::DGRAM,
+        SocketFlags::empty(),
+        None,
+    )
+    .unwrap();
+    sockopt::set_socket_passcred(&rx, true).unwrap();
+
+    let (read_end, write_end) = pipe_with(PipeFlags::NONBLOCK).unwrap();
+    let fds = [write_end.as_fd()];
+    let mut space = [MaybeUninit::uninit(); rustix::cmsg_space!(ScmRights(1))];
+    let mut control = SendAncillaryBuffer::new(&mut space);
+    assert!(control.push(SendAncillaryMessage::ScmRights(&fds)));
+    sendmsg(&tx, &[IoSlice::new(b"x")], &mut control, SendFlags::empty()).unwrap();
+    drop(write_end);
+
+    // Room for the credentials and their padding, followed by one file
+    // descriptor without its padding.
+    let len = unsafe {
+        libc::CMSG_SPACE(size_of::<libc::ucred>() as _) + libc::CMSG_LEN(size_of::<RawFd>() as _)
+    };
+    let mut space = Space([MaybeUninit::uninit(); 128]);
+    let mut control = RecvAncillaryBuffer::new(&mut space.0[..len as usize]);
+    let mut data = [0; 1];
+    recvmsg(
+        &rx,
+        &mut [IoSliceMut::new(&mut data)],
+        &mut control,
+        RecvFlags::empty(),
+    )
+    .unwrap();
+
+    let mut num_fds = 0;
+    for message in control.drain() {
+        if let RecvAncillaryMessage::ScmRights(fds) = message {
+            num_fds += fds.count();
+        }
+    }
+    assert_eq!(num_fds, 1);
+    drop(control);
+
+    // Every copy of the write end has been closed.
+    assert_eq!(read(&read_end, &mut data), Ok(0));
+}
