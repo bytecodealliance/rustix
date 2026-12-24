@@ -330,3 +330,40 @@ fn test_termios_tcgetattr_not_tty() {
         rustix::io::Errno::NOTTY
     );
 }
+
+// Assigning `control_modes` must not change the speeds.
+//
+// Disable on illumos where `tcgetattr` doesn't appear to support
+// pseudoterminals.
+#[cfg(not(target_os = "illumos"))]
+#[test]
+fn test_termios_control_modes_keep_speeds() {
+    use rustix::pty::*;
+    use rustix::termios::*;
+
+    let pty = match openpt(OpenptFlags::empty()) {
+        Ok(pty) => pty,
+        Err(rustix::io::Errno::NOSYS) => return,
+        Err(err) => panic!("{:?}", err),
+    };
+    let mut tio = match tcgetattr(&pty) {
+        Ok(tio) => tio,
+        Err(rustix::io::Errno::NOSYS) => return,
+        #[cfg(apple)]
+        Err(rustix::io::Errno::NOTTY) => return,
+        Err(err) => panic!("{:?}", err),
+    };
+
+    tio.set_speed(speed::B19200).unwrap();
+    tio.control_modes = ControlModes::CS8 | ControlModes::CREAD;
+    assert_eq!(tio.input_speed(), speed::B19200);
+    assert_eq!(tio.output_speed(), speed::B19200);
+    tcsetattr(&pty, OptionalActions::Now, &tio).unwrap();
+
+    let new_tio = tcgetattr(&pty).unwrap();
+    assert_eq!(new_tio.input_speed(), speed::B19200);
+    assert_eq!(new_tio.output_speed(), speed::B19200);
+    assert!(new_tio
+        .control_modes
+        .contains(ControlModes::CS8 | ControlModes::CREAD));
+}
