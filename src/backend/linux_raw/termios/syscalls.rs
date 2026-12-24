@@ -121,6 +121,14 @@ pub(crate) fn tcsetattr(
     optional_actions: OptionalActions,
     termios: &Termios,
 ) -> io::Result<()> {
+    // The speeds are also encoded in `control_modes`, which the user may have
+    // overwritten, so encode them again.
+    let mut termios = termios.clone();
+    let (input_speed, output_speed) = (termios.input_speed, termios.output_speed);
+    set_input_speed(&mut termios, input_speed)?;
+    set_output_speed(&mut termios, output_speed)?;
+    let termios = &termios;
+
     // Translate from `optional_actions` into a `TCSETS2` ioctl request code.
     // On MIPS, `optional_actions` has `TCSETS` added to it.
     let request = c::TCSETS2
