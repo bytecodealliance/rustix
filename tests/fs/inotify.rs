@@ -105,3 +105,46 @@ Event {{
     );
     assert_eq!(expected, output);
 }
+
+/// `Reader` accepts any fd, so it mustn't trust the data to be inotify events.
+#[cfg(feature = "pipe")]
+#[test]
+fn test_inotify_reader_invalid_data() {
+    fn event(len: u32, name: &[u8]) -> Vec<u8> {
+        let mut event = vec![0; 12];
+        event.extend_from_slice(&len.to_ne_bytes());
+        event.extend_from_slice(name);
+        event
+    }
+
+    for data in [
+        // A name without a NUL terminator.
+        event(4, b"AAAA"),
+        // A name which is longer than the data.
+        event(64, b"A\0"),
+        event(u32::MAX, b""),
+        // A partial header.
+        vec![0; 8],
+    ] {
+        let (read_end, write_end) = rustix::pipe::pipe().unwrap();
+        rustix::io::write(&write_end, &data).unwrap();
+
+        let mut buf = [MaybeUninit::uninit(); 64];
+        let mut reader = inotify::Reader::new(&read_end, &mut buf);
+        assert_eq!(reader.next().unwrap_err(), Errno::INVAL);
+        assert!(reader.is_buffer_empty());
+    }
+
+    // A name length which leaves the next event misaligned.
+    let mut data = event(2, b"a\0");
+    data.extend(event(0, b""));
+
+    let (read_end, write_end) = rustix::pipe::pipe().unwrap();
+    rustix::io::write(&write_end, &data).unwrap();
+
+    let mut buf = [MaybeUninit::uninit(); 64];
+    let mut reader = inotify::Reader::new(&read_end, &mut buf);
+    assert_eq!(reader.next().unwrap().file_name().unwrap().to_bytes(), b"a");
+    assert!(reader.next().unwrap().file_name().is_none());
+    assert!(reader.is_buffer_empty());
+}

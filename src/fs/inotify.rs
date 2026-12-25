@@ -49,6 +49,7 @@ use crate::ffi::CStr;
 use crate::io;
 use crate::io::{read, Errno};
 use core::mem::{align_of, size_of, MaybeUninit};
+use core::slice;
 use linux_raw_sys::general::inotify_event;
 
 /// `inotify_init1(flags)`—Creates a new inotify object.
@@ -158,6 +159,40 @@ impl<'a> Event<'a> {
     }
 }
 
+/// Parse the event at the start of `data`, returning it along with the number
+/// of bytes it occupies.
+///
+/// The `Reader`'s fd may not be an inotify fd, so this returns `None` if
+/// `data` doesn't start with a whole event with a NUL-terminated name.
+#[allow(unsafe_code)]
+fn parse_event(data: &[u8]) -> Option<(Event<'_>, usize)> {
+    let header_len = size_of::<inotify_event>();
+    if data.len() < header_len {
+        return None;
+    }
+
+    // SAFETY: `data` is long enough, and any bytes are a valid header. The
+    // read is unaligned because a preceding name length may be anything.
+    let event = unsafe { data.as_ptr().cast::<inotify_event>().read_unaligned() };
+
+    let end = header_len.checked_add(usize::try_from(event.len).ok()?)?;
+    let name = data.get(header_len..end)?;
+    let file_name = if name.is_empty() {
+        None
+    } else {
+        let nul = name.iter().position(|&b| b == 0)?;
+        Some(CStr::from_bytes_with_nul(&name[..=nul]).ok()?)
+    };
+
+    let event = Event {
+        wd: event.wd,
+        events: ReadFlags::from_bits_retain(event.mask),
+        cookie: event.cookie,
+        file_name,
+    };
+    Some((event, end))
+}
+
 impl<'buf, Fd: AsFd> Reader<'buf, Fd> {
     /// Read the next inotify event.
     ///
@@ -171,6 +206,10 @@ impl<'buf, Fd: AsFd> Reader<'buf, Fd> {
     ///    [`Errno::AGAIN`].
     ///  - Otherwise this will block until at least one event is ready or an
     ///    error occurs.
+    ///
+    /// If the data read isn't a valid event, such as when the file descriptor
+    /// isn't an inotify object, this fails with [`Errno::INVAL`] and discards
+    /// the buffered data.
     #[allow(unsafe_code)]
     #[allow(clippy::should_implement_trait)]
     pub fn next(&mut self) -> io::Result<Event<'_>> {
@@ -185,28 +224,20 @@ impl<'buf, Fd: AsFd> Reader<'buf, Fd> {
             }
         }
 
-        let ptr = self.buf[self.offset..].as_ptr();
+        let data = &self.buf[self.offset..self.initialized];
+        // SAFETY: `read` initialized these bytes.
+        let data = unsafe { slice::from_raw_parts(data.as_ptr().cast::<u8>(), data.len()) };
 
-        // SAFETY:
-        // - This data is initialized by the check above.
-        //   - Assumption: the kernel will not give us partial structs.
-        // - Assumption: the kernel uses proper alignment between structs.
-        // - The starting pointer is aligned (performed in `Reader::new`).
-        let event = unsafe { &*ptr.cast::<inotify_event>() };
-
-        self.offset += size_of::<inotify_event>() + usize::try_from(event.len).unwrap();
-
-        Ok(Event {
-            wd: event.wd,
-            events: ReadFlags::from_bits_retain(event.mask),
-            cookie: event.cookie,
-            file_name: if event.len > 0 {
-                // SAFETY: The kernel guarantees a NUL-terminated string.
-                Some(unsafe { CStr::from_ptr(event.name.as_ptr().cast()) })
-            } else {
-                None
-            },
-        })
+        match parse_event(data) {
+            Some((event, len)) => {
+                self.offset += len;
+                Ok(event)
+            }
+            None => {
+                self.offset = self.initialized;
+                Err(Errno::INVAL)
+            }
+        }
     }
 
     /// Returns true if the internal buffer is empty and will be refilled when
