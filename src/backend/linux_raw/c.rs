@@ -399,3 +399,30 @@ mod statx_flags {
     )
 ))]
 pub(crate) use statx_flags::*;
+
+/// `linux-raw-sys`'s `CMSG_NXTHDR` only returns a message if there is room for
+/// its alignment padding too, but the kernel omits the padding after the last
+/// message when it doesn't fit, so that message and any file descriptors in it
+/// would be lost. Like glibc, only require that there is room for a header.
+///
+/// # Safety
+///
+/// `cmsg` must point to a header within the control buffer of `mhdr`.
+#[cfg(feature = "net")]
+#[allow(unsafe_code, non_snake_case)]
+pub(crate) unsafe fn CMSG_NXTHDR(mhdr: *const msghdr, cmsg: *const cmsghdr) -> *mut cmsghdr {
+    let end = (*mhdr).msg_control as usize + (*mhdr).msg_controllen as usize;
+    let space = end - cmsg as usize;
+
+    let len = (*cmsg).cmsg_len as usize;
+    if len < core::mem::size_of::<cmsghdr>() || len > space {
+        return core::ptr::null_mut();
+    }
+
+    let offset = CMSG_ALIGN(len as c_uint) as usize;
+    if offset + core::mem::size_of::<cmsghdr>() > space {
+        return core::ptr::null_mut();
+    }
+
+    (cmsg as *mut u8).add(offset).cast()
+}

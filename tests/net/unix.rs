@@ -1038,3 +1038,58 @@ fn test_getsockname_long_named_address() {
         Some(std::os::unix::ffi::OsStrExt::as_bytes(path.as_os_str()))
     );
 }
+
+/// Test that dropping the buffer after a partial drain closes the file
+/// descriptors in the messages which weren't read.
+#[cfg(all(linux_kernel, feature = "pipe"))]
+#[test]
+fn test_unix_msg_partial_drain() {
+    use rustix::fd::AsFd as _;
+    use rustix::io::{Errno, IoSlice, IoSliceMut};
+    use rustix::net::{
+        recvmsg, sendmsg, socketpair, sockopt, RecvAncillaryBuffer, RecvAncillaryMessage,
+        RecvFlags, SendAncillaryBuffer, SendAncillaryMessage, SendFlags, SocketFlags,
+    };
+    use rustix::pipe::{pipe_with, PipeFlags};
+
+    let (tx, rx) = socketpair(
+        AddressFamily::UNIX,
+        SocketType::DGRAM,
+        SocketFlags::empty(),
+        None,
+    )
+    .unwrap();
+    sockopt::set_socket_passcred(&rx, true).unwrap();
+
+    let (read_end, write_end) = pipe_with(PipeFlags::NONBLOCK).unwrap();
+    let fds = [write_end.as_fd()];
+    let mut space = [MaybeUninit::uninit(); rustix::cmsg_space!(ScmRights(1))];
+    let mut control = SendAncillaryBuffer::new(&mut space);
+    assert!(control.push(SendAncillaryMessage::ScmRights(&fds)));
+    sendmsg(&tx, &[IoSlice::new(b"x")], &mut control, SendFlags::empty()).unwrap();
+    drop(write_end);
+
+    let mut space = [MaybeUninit::uninit(); rustix::cmsg_space!(ScmRights(1), ScmCredentials(1))];
+    let mut control = RecvAncillaryBuffer::new(&mut space);
+    let mut data = [0; 1];
+    recvmsg(
+        &rx,
+        &mut [IoSliceMut::new(&mut data)],
+        &mut control,
+        RecvFlags::empty(),
+    )
+    .unwrap();
+
+    // The copy of the write end is still in the buffer.
+    assert_eq!(read(&read_end, &mut data), Err(Errno::AGAIN));
+
+    // Read only the first message, which is followed by padding.
+    assert!(matches!(
+        control.drain().next(),
+        Some(RecvAncillaryMessage::ScmCredentials(_))
+    ));
+    drop(control);
+
+    // Every copy of the write end has been closed.
+    assert_eq!(read(&read_end, &mut data), Ok(0));
+}

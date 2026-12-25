@@ -344,7 +344,7 @@ impl<'buf, 'slice, 'fd> SendAncillaryBuffer<'buf, 'slice, 'fd> {
         self.length = new_length;
 
         // Get the last header in the buffer.
-        let (last_header, _) = leap!(messages::Messages::new(buffer).last());
+        let (last_header, _, _) = leap!(messages::Messages::new(buffer).last());
 
         // Set the header fields.
         last_header.cmsg_len = unsafe { c::CMSG_LEN(source_len) } as _;
@@ -533,11 +533,13 @@ impl<'buf> AncillaryDrain<'buf> {
         }
     }
 
-    /// `space` is the number of bytes of buffer space at and after `msg`.
+    /// `space` is the number of bytes of buffer space at and after `msg`, and
+    /// `stride` is the number of bytes from `msg` to the next message.
     fn advance(
         read_and_length: &mut Option<(&'buf mut usize, &'buf mut usize)>,
         msg: &c::cmsghdr,
         space: usize,
+        stride: usize,
     ) -> Option<RecvAncillaryMessage<'buf>> {
         // Clamp the message length to the buffer. When `recvmsg` truncates
         // control data to fit, Linux reduces `cmsg_len` to match what it
@@ -545,10 +547,11 @@ impl<'buf> AncillaryDrain<'buf> {
         // so it can run past the end of the buffer.
         let msg_len = (msg.cmsg_len as usize).min(space);
 
-        // Advance the `read` pointer.
+        // Advance the `read` pointer. This skips the padding after the message,
+        // so that the next drain starts at the next header.
         if let Some((read, length)) = read_and_length {
-            **read += msg_len;
-            **length -= msg_len;
+            **read += stride;
+            **length -= stride;
         }
 
         Self::cvt_msg(msg, msg_len)
@@ -599,8 +602,9 @@ impl<'buf> Iterator for AncillaryDrain<'buf> {
     type Item = RecvAncillaryMessage<'buf>;
 
     fn next(&mut self) -> Option<Self::Item> {
-        self.messages
-            .find_map(|(msg, space)| Self::advance(&mut self.read_and_length, msg, space))
+        self.messages.find_map(|(msg, space, stride)| {
+            Self::advance(&mut self.read_and_length, msg, space, stride)
+        })
     }
 
     fn size_hint(&self) -> (usize, Option<usize>) {
@@ -614,13 +618,17 @@ impl<'buf> Iterator for AncillaryDrain<'buf> {
         F: FnMut(B, Self::Item) -> B,
     {
         self.messages
-            .filter_map(|(msg, space)| Self::advance(&mut self.read_and_length, msg, space))
+            .filter_map(|(msg, space, stride)| {
+                Self::advance(&mut self.read_and_length, msg, space, stride)
+            })
             .fold(init, f)
     }
 
     fn count(mut self) -> usize {
         self.messages
-            .filter_map(|(msg, space)| Self::advance(&mut self.read_and_length, msg, space))
+            .filter_map(|(msg, space, stride)| {
+                Self::advance(&mut self.read_and_length, msg, space, stride)
+            })
             .count()
     }
 
@@ -629,7 +637,9 @@ impl<'buf> Iterator for AncillaryDrain<'buf> {
         Self: Sized,
     {
         self.messages
-            .filter_map(|(msg, space)| Self::advance(&mut self.read_and_length, msg, space))
+            .filter_map(|(msg, space, stride)| {
+                Self::advance(&mut self.read_and_length, msg, space, stride)
+            })
             .last()
     }
 
@@ -638,7 +648,9 @@ impl<'buf> Iterator for AncillaryDrain<'buf> {
         Self: Sized,
     {
         self.messages
-            .filter_map(|(msg, space)| Self::advance(&mut self.read_and_length, msg, space))
+            .filter_map(|(msg, space, stride)| {
+                Self::advance(&mut self.read_and_length, msg, space, stride)
+            })
             .collect()
     }
 }
@@ -925,7 +937,7 @@ mod messages {
     use crate::backend::net::msghdr;
     use core::iter::FusedIterator;
     use core::marker::PhantomData;
-    use core::mem::MaybeUninit;
+    use core::mem::{align_of, MaybeUninit};
     use core::ptr::NonNull;
 
     /// An iterator over the messages in an ancillary buffer.
@@ -967,8 +979,8 @@ mod messages {
     impl<'a> Iterator for Messages<'a> {
         /// A message header, along with the number of bytes of buffer space
         /// at and after it, which is an upper bound on the size of the
-        /// message.
-        type Item = (&'a mut c::cmsghdr, usize);
+        /// message, and the number of bytes from it to the next header.
+        type Item = (&'a mut c::cmsghdr, usize, usize);
 
         #[inline]
         fn next(&mut self) -> Option<Self::Item> {
@@ -989,7 +1001,21 @@ mod messages {
             }
 
             // SAFETY: The lifetime of `header` is tied to this.
-            Some((unsafe { &mut *header.as_ptr() }, space))
+            let header = unsafe { &mut *header.as_ptr() };
+
+            // Compute the distance to the next header. Alignment rules differ
+            // between platforms, so take it from `CMSG_NXTHDR` if there is a
+            // next header. Otherwise, only keep the position aligned.
+            let stride = match self.header {
+                Some(next) => next.as_ptr() as usize - header as *mut c::cmsghdr as usize,
+                None => {
+                    let align = align_of::<c::cmsghdr>();
+                    let len = (header.cmsg_len as usize).min(space);
+                    ((len + align - 1) & !(align - 1)).min(space)
+                }
+            };
+
+            Some((header, space, stride))
         }
 
         fn size_hint(&self) -> (usize, Option<usize>) {
