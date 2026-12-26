@@ -57,7 +57,7 @@ use crate::net::SocketAddrV4;
 use crate::net::TxTimeFlags;
 use crate::net::{Ipv4Addr, Ipv6Addr, SocketType};
 #[cfg(linux_kernel)]
-use crate::net::{SocketAddrV6, UCred};
+use crate::net::{Ipv6PktInfo, SocketAddrV6, UCred};
 #[cfg(all(target_os = "linux", feature = "time"))]
 use crate::time::ClockId;
 use crate::utils::as_mut_ptr;
@@ -1356,6 +1356,15 @@ fn to_ipv6mr(multiaddr: &Ipv6Addr, interface: u32) -> c::ipv6_mreq {
 #[inline]
 fn to_ipv6mr_multiaddr(multiaddr: &Ipv6Addr) -> c::in6_addr {
     in6_addr_new(multiaddr.octets())
+}
+
+#[cfg(linux_kernel)]
+#[inline]
+pub(crate) fn to_in6_pktinfo(pktinfo: &Ipv6PktInfo) -> c::in6_pktinfo {
+    c::in6_pktinfo {
+        ipi6_addr: in6_addr_new(pktinfo.addr.octets()),
+        ipi6_ifindex: pktinfo.ifindex as _,
+    }
 }
 
 #[cfg(target_os = "android")]

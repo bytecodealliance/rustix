@@ -324,3 +324,76 @@ fn test_v6_txtime() {
     )
     .unwrap();
 }
+
+/// Send a datagram to `::1` with an `IPV6_PKTINFO` message attached, and
+/// return the received data and source address.
+#[cfg(linux_kernel)]
+fn send_with_pktinfo(
+    pktinfo: rustix::net::Ipv6PktInfo,
+) -> rustix::io::Result<(Vec<u8>, SocketAddrV6)> {
+    use rustix::io::IoSlice;
+    use rustix::net::{recvfrom, sendmsg_addr, SendAncillaryBuffer, SendAncillaryMessage};
+    use std::mem::MaybeUninit;
+
+    let receiver = socket(AddressFamily::INET6, SocketType::DGRAM, None).unwrap();
+    bind(&receiver, &SocketAddrV6::new(Ipv6Addr::LOCALHOST, 0, 0, 0)).unwrap();
+    let addr = SocketAddrV6::try_from(getsockname(&receiver).unwrap()).unwrap();
+
+    let sender = socket(AddressFamily::INET6, SocketType::DGRAM, None).unwrap();
+
+    let mut space = [MaybeUninit::uninit(); rustix::cmsg_space!(Ipv6PktInfo(1))];
+    let mut cmsg_buffer = SendAncillaryBuffer::new(&mut space);
+    assert!(cmsg_buffer.push(SendAncillaryMessage::Ipv6PktInfo(pktinfo)));
+
+    sendmsg_addr(
+        &sender,
+        &addr,
+        &[IoSlice::new(b"hello, world")],
+        &mut cmsg_buffer,
+        SendFlags::empty(),
+    )?;
+
+    let mut buf = [0; BUFFER_SIZE];
+    let (len, _, from) = recvfrom(&receiver, &mut buf, RecvFlags::empty()).unwrap();
+    let from = SocketAddrV6::try_from(from.unwrap()).unwrap();
+    Ok((buf[..len].to_vec(), from))
+}
+
+#[test]
+#[cfg(linux_kernel)]
+fn test_v6_pktinfo() {
+    crate::init();
+
+    use rustix::io::Errno;
+    use rustix::net::Ipv6PktInfo;
+
+    let (data, from) = send_with_pktinfo(Ipv6PktInfo {
+        addr: Ipv6Addr::LOCALHOST,
+        ifindex: 0,
+    })
+    .unwrap();
+    assert_eq!(data, b"hello, world");
+    assert_eq!(*from.ip(), Ipv6Addr::LOCALHOST);
+
+    // Sending from an address which isn't assigned to this host fails, which
+    // shows that the kernel is using the address. This address is from the
+    // documentation prefix.
+    assert_eq!(
+        send_with_pktinfo(Ipv6PktInfo {
+            addr: Ipv6Addr::new(0x2001, 0xdb8, 0, 0, 0, 0, 0, 1),
+            ifindex: 0,
+        })
+        .unwrap_err(),
+        Errno::INVAL
+    );
+
+    // Similarly, an interface which doesn't exist is rejected.
+    assert_eq!(
+        send_with_pktinfo(Ipv6PktInfo {
+            addr: Ipv6Addr::UNSPECIFIED,
+            ifindex: i32::MAX as u32,
+        })
+        .unwrap_err(),
+        Errno::NODEV
+    );
+}

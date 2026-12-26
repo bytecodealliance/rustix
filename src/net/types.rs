@@ -2099,13 +2099,33 @@ pub struct UCred {
     pub gid: crate::ugid::Gid,
 }
 
+/// IPv6 packet information, for use with
+/// [`SendAncillaryMessage::Ipv6PktInfo`].
+///
+/// [`SendAncillaryMessage::Ipv6PktInfo`]: crate::net::SendAncillaryMessage::Ipv6PktInfo
+#[cfg(linux_kernel)]
+#[doc(alias = "in6_pktinfo")]
+#[derive(Debug, Clone, Copy, Eq, PartialEq, Hash)]
+#[repr(C)]
+pub struct Ipv6PktInfo {
+    /// Source address of the packet, or [`Ipv6Addr::UNSPECIFIED`] to let the
+    /// kernel choose.
+    ///
+    /// [`Ipv6Addr::UNSPECIFIED`]: crate::net::Ipv6Addr::UNSPECIFIED
+    #[doc(alias = "ipi6_addr")]
+    pub addr: crate::net::Ipv6Addr,
+    /// Index of the outgoing interface, or 0 to let the kernel choose.
+    #[doc(alias = "ipi6_ifindex")]
+    pub ifindex: u32,
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
     #[test]
     fn test_sizes() {
-        #[cfg(target_os = "linux")]
+        #[cfg(linux_kernel)]
         use crate::backend::c;
         use crate::ffi::c_int;
         use crate::net::addr::SocketAddrStorage;
@@ -2135,6 +2155,9 @@ mod tests {
 
         #[cfg(linux_kernel)]
         static_assertions::assert_eq_size!(UCred, libc::ucred);
+        // `cmsg_space!` uses the size of `Ipv6PktInfo`.
+        #[cfg(linux_kernel)]
+        static_assertions::assert_eq_size!(Ipv6PktInfo, c::in6_pktinfo);
 
         #[cfg(target_os = "linux")]
         static_assertions::assert_eq_size!(super::xdp::XdpUmemReg, c::xdp_umem_reg);
