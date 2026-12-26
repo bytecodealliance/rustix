@@ -9,7 +9,7 @@ use crate::fd::{AsFd, BorrowedFd, OwnedFd};
 use crate::io::{self, IoSlice, IoSliceMut};
 use crate::net::addr::SocketAddrArg;
 #[cfg(linux_kernel)]
-use crate::net::UCred;
+use crate::net::{Ipv6PktInfo, UCred};
 use core::iter::FusedIterator;
 use core::marker::PhantomData;
 use core::mem::{align_of, size_of, size_of_val, take, MaybeUninit};
@@ -71,6 +71,11 @@ macro_rules! cmsg_space {
             $len * ::core::mem::size_of::<::core::primitive::u64>(),
         )
     };
+    (Ipv6PktInfo($len:expr)) => {
+        $crate::net::__cmsg_space(
+            $len * ::core::mem::size_of::<$crate::net::Ipv6PktInfo>(),
+        )
+    };
 
     // Combo Rules
     ($firstid:ident($firstex:expr), $($restid:ident($restex:expr)),*) => {{
@@ -102,6 +107,11 @@ macro_rules! cmsg_aligned_space {
     (TxTime($len:expr)) => {
         $crate::net::__cmsg_aligned_space(
             $len * ::core::mem::size_of::<::core::primitive::u64>(),
+        )
+    };
+    (Ipv6PktInfo($len:expr)) => {
+        $crate::net::__cmsg_aligned_space(
+            $len * ::core::mem::size_of::<$crate::net::Ipv6PktInfo>(),
         )
     };
 
@@ -155,6 +165,10 @@ pub enum SendAncillaryMessage<'slice, 'fd> {
     #[cfg(target_os = "linux")]
     #[doc(alias = "SCM_TXTIME")]
     TxTime(u64),
+    /// The source address and outgoing interface to use for an IPv6 packet.
+    #[cfg(linux_kernel)]
+    #[doc(alias = "IPV6_PKTINFO")]
+    Ipv6PktInfo(Ipv6PktInfo),
 }
 
 impl SendAncillaryMessage<'_, '_> {
@@ -169,6 +183,8 @@ impl SendAncillaryMessage<'_, '_> {
             Self::ScmCredentials(_) => cmsg_space!(ScmCredentials(1)),
             #[cfg(target_os = "linux")]
             Self::TxTime(_) => cmsg_space!(TxTime(1)),
+            #[cfg(linux_kernel)]
+            Self::Ipv6PktInfo(_) => cmsg_space!(Ipv6PktInfo(1)),
         }
     }
 }
@@ -316,6 +332,14 @@ impl<'buf, 'slice, 'fd> SendAncillaryBuffer<'buf, 'slice, 'fd> {
                     slice::from_raw_parts(addr_of!(tx_time).cast::<u8>(), size_of_val(&tx_time))
                 };
                 self.push_ancillary(tx_time_bytes, c::SOL_SOCKET as _, c::SO_TXTIME as _)
+            }
+            #[cfg(linux_kernel)]
+            SendAncillaryMessage::Ipv6PktInfo(pktinfo) => {
+                let pktinfo = backend::net::sockopt::to_in6_pktinfo(&pktinfo);
+                let pktinfo_bytes = unsafe {
+                    slice::from_raw_parts(addr_of!(pktinfo).cast::<u8>(), size_of_val(&pktinfo))
+                };
+                self.push_ancillary(pktinfo_bytes, c::IPPROTO_IPV6 as _, c::IPV6_PKTINFO as _)
             }
         }
     }
@@ -1040,6 +1064,9 @@ mod tests {
             #[cfg(linux_kernel)]
             {
                 crate::cmsg_space!(ScmCredentials(1));
+                crate::cmsg_space!(Ipv6PktInfo(1));
+                crate::cmsg_space!(ScmRights(1), Ipv6PktInfo(1));
+                crate::cmsg_aligned_space!(ScmRights(1), Ipv6PktInfo(1));
                 crate::cmsg_space!(ScmRights(1), ScmCredentials(1), TxTime(1));
                 crate::cmsg_aligned_space!(ScmRights(1), ScmCredentials(1), TxTime(1));
             }

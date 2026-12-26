@@ -19,8 +19,8 @@ use crate::net::xdp::{XdpMmapOffsets, XdpOptionsFlags, XdpRingOffset, XdpStatist
 #[cfg(all(target_os = "linux", feature = "time"))]
 use crate::net::TxTimeFlags;
 use crate::net::{
-    AddressFamily, Ipv4Addr, Ipv6Addr, Protocol, RawProtocol, SocketAddrBuf, SocketAddrV4,
-    SocketAddrV6, SocketType, UCred,
+    AddressFamily, Ipv4Addr, Ipv6Addr, Ipv6PktInfo, Protocol, RawProtocol, SocketAddrBuf,
+    SocketAddrV4, SocketAddrV6, SocketType, UCred,
 };
 #[cfg(feature = "alloc")]
 use alloc::borrow::ToOwned as _;
@@ -1144,6 +1144,14 @@ fn to_ipv6mr_multiaddr(multiaddr: &Ipv6Addr) -> c::in6_addr {
         in6_u: linux_raw_sys::net::in6_addr__bindgen_ty_1 {
             u6_addr8: multiaddr.octets(),
         },
+    }
+}
+
+#[inline]
+pub(crate) fn to_in6_pktinfo(pktinfo: &Ipv6PktInfo) -> c::in6_pktinfo {
+    c::in6_pktinfo {
+        ipi6_addr: to_ipv6mr_multiaddr(&pktinfo.addr),
+        ipi6_ifindex: to_ipv6mr_interface(pktinfo.ifindex),
     }
 }
 
