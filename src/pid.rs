@@ -27,7 +27,8 @@ impl Pid {
 
     /// Converts a `RawPid` into a `Pid`.
     ///
-    /// Returns `Some` for positive values, and `None` for zero values.
+    /// Returns `Some` for positive values, and `None` for zero or negative
+    /// values.
     ///
     /// This is safe because a `Pid` is a number without any guarantees for the
     /// kernel. Non-child `Pid`s are always racy for any syscalls, but can only
@@ -35,13 +36,12 @@ impl Pid {
     /// non-child processes, please consider other mechanisms like [pidfd] on
     /// Linux.
     ///
-    /// Passing a negative number doesn't invoke undefined behavior, but it
-    /// may cause unexpected behavior.
-    ///
     /// [pidfd]: https://man7.org/linux/man-pages/man2/pidfd_open.2.html
     #[inline]
     pub const fn from_raw(raw: RawPid) -> Option<Self> {
-        debug_assert!(raw >= 0);
+        if raw <= 0 {
+            return None;
+        }
         match NonZeroI32::new(raw) {
             Some(non_zero) => Some(Self(non_zero)),
             None => None,
@@ -166,6 +166,7 @@ mod tests {
     fn test_ctors() {
         use std::num::NonZeroI32;
         assert!(Pid::from_raw(0).is_none());
+        assert!(Pid::from_raw(-1).is_none());
         assert_eq!(
             Pid::from_raw(77).unwrap().as_raw_nonzero(),
             NonZeroI32::new(77).unwrap()
