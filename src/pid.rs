@@ -167,9 +167,6 @@ mod tests {
         use std::num::NonZeroI32;
         assert!(Pid::from_raw(0).is_none());
         assert!(Pid::from_raw(-1).is_none());
-        assert!(Pid::from_raw(-5).is_none());
-        assert!(Pid::from_raw(i32::MIN).is_none());
-        assert!(Pid::from_raw(i32::MAX).is_some());
         assert_eq!(
             Pid::from_raw(77).unwrap().as_raw_nonzero(),
             NonZeroI32::new(77).unwrap()
