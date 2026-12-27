@@ -57,6 +57,7 @@ pub use msg::*;
 /// [DragonFly BSD]: https://man.dragonflybsd.org/?command=recv&section=2
 /// [illumos]: https://illumos.org/man/3SOCKET/recv
 /// [glibc]: https://sourceware.org/glibc/manual/latest/html_node/Receiving-Data.html
+/// [`RecvFlags::TRUNC`]: https://docs.rs/rustix/*/x86_64-unknown-linux-gnu/rustix/net/struct.RecvFlags.html#associatedconstant.TRUNC
 #[inline]
 #[allow(clippy::type_complexity)]
 pub fn recv<Fd: AsFd, Buf: Buffer<u8>>(
@@ -136,6 +137,7 @@ pub fn send<Fd: AsFd>(fd: Fd, buf: &[u8], flags: SendFlags) -> io::Result<usize>
 /// [DragonFly BSD]: https://man.dragonflybsd.org/?command=recvfrom&section=2
 /// [illumos]: https://illumos.org/man/3SOCKET/recvfrom
 /// [glibc]: https://sourceware.org/glibc/manual/latest/html_node/Receiving-Datagrams.html
+/// [`RecvFlags::TRUNC`]: https://docs.rs/rustix/*/x86_64-unknown-linux-gnu/rustix/net/struct.RecvFlags.html#associatedconstant.TRUNC
 #[inline]
 pub fn recvfrom<Fd: AsFd, Buf: Buffer<u8>>(
     fd: Fd,

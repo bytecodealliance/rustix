@@ -308,6 +308,7 @@ pub unsafe fn mprotect(ptr: *mut c_void, len: usize, flags: MprotectFlags) -> io
 /// [DragonFly BSD]: https://man.dragonflybsd.org/?command=mlock&section=2
 /// [illumos]: https://illumos.org/man/3C/mlock
 /// [glibc]: https://sourceware.org/glibc/manual/latest/html_node/Page-Lock-Functions.html#index-mlock
+/// [`mlock_with`]: https://docs.rs/rustix/*/x86_64-unknown-linux-gnu/rustix/mm/fn.mlock_with.html
 #[inline]
 pub unsafe fn mlock(ptr: *mut c_void, len: usize) -> io::Result<()> {
     backend::mm::syscalls::mlock(ptr, len)

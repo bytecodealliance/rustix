@@ -793,6 +793,7 @@ const fn new_raw_protocol(u: u32) -> RawProtocol {
 /// [`socket`]: crate::net::socket()
 /// [`socket_with`]: crate::net::socket_with
 /// [`socketpair`]: crate::net::socketpair()
+/// [`sysproto`]: https://docs.rs/rustix/*/x86_64-apple-darwin/rustix/net/sysproto/
 #[derive(Debug, Clone, Copy, Eq, PartialEq, Hash)]
 #[repr(transparent)]
 #[doc(alias = "IPPROTO_IP")]

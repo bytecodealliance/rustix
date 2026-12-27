@@ -72,6 +72,7 @@ pub const PIPE_BUF: usize = c::PIPE_BUF;
 /// [DragonFly BSD]: https://man.dragonflybsd.org/?command=pipe&section=2
 /// [illumos]: https://illumos.org/man/2/pipe
 /// [glibc]: https://sourceware.org/glibc/manual/latest/html_node/Creating-a-Pipe.html
+/// [`pipe_with`]: https://docs.rs/rustix/*/x86_64-unknown-linux-gnu/rustix/pipe/fn.pipe_with.html
 #[inline]
 pub fn pipe() -> io::Result<(OwnedFd, OwnedFd)> {
     backend::pipe::syscalls::pipe()
