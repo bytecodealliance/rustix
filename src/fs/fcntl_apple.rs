@@ -25,6 +25,22 @@ pub fn fcntl_fullfsync<Fd: AsFd>(fd: Fd) -> io::Result<()> {
     backend::fs::syscalls::fcntl_fullfsync(fd.as_fd())
 }
 
+/// `fcntl(fd, F_BARRIERFSYNC)`—Synchronize a file and issue a write barrier
+/// to the drive.
+///
+/// A barrier orders writes but does not guarantee they have reached persistent
+/// storage. See [`fcntl_fullfsync`] for a full flush.
+///
+/// # References
+///  - [Apple]
+///
+/// [Apple]: https://github.com/apple-oss-distributions/xnu/blob/main/bsd/sys/fcntl.h
+#[doc(alias = "F_BARRIERFSYNC")]
+#[inline]
+pub fn fcntl_barrierfsync<Fd: AsFd>(fd: Fd) -> io::Result<()> {
+    backend::fs::syscalls::fcntl_barrierfsync(fd.as_fd())
+}
+
 /// `fcntl(fd, F_NOCACHE, value)`—Turn data caching off or on for a file
 /// descriptor.
 ///

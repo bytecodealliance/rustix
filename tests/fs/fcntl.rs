@@ -40,6 +40,11 @@ fn test_fcntl_apple() {
     );
 
     rustix::fs::fcntl_rdadvise(&file, 0, 0).unwrap();
+    // Some filesystems do not support barriers.
+    match rustix::fs::fcntl_barrierfsync(&file) {
+        Ok(()) | Err(rustix::io::Errno::NOTSUP) => (),
+        Err(err) => panic!("F_BARRIERFSYNC failed: {err}"),
+    }
     rustix::fs::fcntl_fullfsync(&file).unwrap();
     rustix::fs::fcntl_nocache(&file, true).unwrap();
     rustix::fs::fcntl_global_nocache(&file, true).unwrap();
