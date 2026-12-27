@@ -13,7 +13,7 @@ use crate::backend::c;
 ///
 /// [`getrlimit`]: crate::process::getrlimit
 /// [`setrlimit`]: crate::process::setrlimit
-/// [`prlimit`]: crate::process::prlimit
+/// [`prlimit`]: https://docs.rs/rustix/*/x86_64-unknown-linux-gnu/rustix/process/fn.prlimit.html
 #[cfg(not(any(
     target_os = "espidf",
     target_os = "fuchsia",

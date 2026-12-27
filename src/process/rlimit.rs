@@ -6,6 +6,8 @@ pub use backend::process::types::Resource;
 
 /// `struct rlimit`—Current and maximum values used in [`getrlimit`],
 /// [`setrlimit`], and [`prlimit`].
+///
+/// [`prlimit`]: https://docs.rs/rustix/*/x86_64-unknown-linux-gnu/rustix/process/fn.prlimit.html
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Rlimit {
     /// Current effective, “soft”, limit.

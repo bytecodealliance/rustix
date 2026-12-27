@@ -118,7 +118,7 @@ pub fn tell<Fd: AsFd>(fd: Fd) -> io::Result<u64> {
 ///
 /// [POSIX]: https://pubs.opengroup.org/onlinepubs/9799919799/functions/fchmod.html
 /// [Linux]: https://man7.org/linux/man-pages/man2/fchmod.2.html
-/// [`OFlags::PATH`]: crate::fs::OFlags::PATH
+/// [`OFlags::PATH`]: https://docs.rs/rustix/*/x86_64-unknown-linux-gnu/rustix/fs/struct.OFlags.html#associatedconstant.PATH
 #[cfg(not(target_os = "wasi"))]
 #[inline]
 pub fn fchmod<Fd: AsFd>(fd: Fd, mode: Mode) -> io::Result<()> {

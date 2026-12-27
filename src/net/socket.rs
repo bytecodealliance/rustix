@@ -41,6 +41,8 @@ pub use backend::net::addr::SocketAddrUnix;
 /// [DragonFly BSD]: https://man.dragonflybsd.org/?command=socket&section=2
 /// [illumos]: https://illumos.org/man/3SOCKET/socket
 /// [glibc]: https://sourceware.org/glibc/manual/latest/html_node/Creating-a-Socket.html
+/// [`SocketFlags::CLOEXEC`]: https://docs.rs/rustix/*/x86_64-unknown-linux-gnu/rustix/net/struct.SocketFlags.html#associatedconstant.CLOEXEC
+/// [`SocketFlags::NONBLOCK`]: https://docs.rs/rustix/*/x86_64-unknown-linux-gnu/rustix/net/struct.SocketFlags.html#associatedconstant.NONBLOCK
 #[inline]
 pub fn socket(
     domain: AddressFamily,

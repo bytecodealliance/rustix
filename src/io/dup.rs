@@ -84,6 +84,7 @@ pub fn dup<Fd: AsFd>(fd: Fd) -> io::Result<OwnedFd> {
 /// [`stdio::dup2_stdin`]: crate::stdio::dup2_stdin
 /// [`stdio::dup2_stdout`]: crate::stdio::dup2_stdout
 /// [`stdio::dup2_stderr`]: crate::stdio::dup2_stderr
+/// [`DupFlags::CLOEXEC`]: https://docs.rs/rustix/*/x86_64-unknown-linux-gnu/rustix/io/struct.DupFlags.html#associatedconstant.CLOEXEC
 #[cfg(not(target_os = "wasi"))]
 #[inline]
 pub fn dup2<Fd: AsFd>(fd: Fd, new: &mut OwnedFd) -> io::Result<()> {
