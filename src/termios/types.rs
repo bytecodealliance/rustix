@@ -1149,6 +1149,27 @@ pub mod speed {
 #[derive(Clone)]
 pub struct SpecialCodes(pub(crate) [c::cc_t; c::NCCS as usize]);
 
+impl SpecialCodes {
+    /// Returns a raw pointer to the special control codes.
+    #[inline]
+    pub const fn as_ptr(&self) -> *const c::cc_t {
+        self.0.as_ptr()
+    }
+
+    /// Returns a mutable raw pointer to the special control codes.
+    #[inline]
+    // TODO(MSRV>=1.83): make this a const fn
+    pub fn as_mut_ptr(&mut self) -> *mut c::cc_t {
+        self.0.as_mut_ptr()
+    }
+
+    /// Returns the number of special control codes.
+    #[inline]
+    pub const fn len(&self) -> usize {
+        self.0.len()
+    }
+}
+
 impl core::ops::Index<SpecialCodeIndex> for SpecialCodes {
     type Output = u8;
 
