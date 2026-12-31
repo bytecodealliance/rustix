@@ -100,7 +100,7 @@ static MINSIGSTKSZ: AtomicUsize = AtomicUsize::new(0);
 static SYSINFO_EHDR: AtomicPtr<Elf_Ehdr> = AtomicPtr::new(null_mut());
 // Initialize `EXECFN` to a valid `CStr` pointer so that we don't need to check
 // for null on every `execfn` call.
-static EXECFN: AtomicPtr<c::c_char> = AtomicPtr::new(b"\0".as_ptr() as _);
+static EXECFN: AtomicPtr<c::c_char> = AtomicPtr::new(b"\0".as_ptr().cast());
 #[cfg(feature = "runtime")]
 static SECURE: AtomicBool = AtomicBool::new(false);
 // Use `dangling` so that we can always treat it like an empty slice.

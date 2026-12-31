@@ -273,7 +273,7 @@ pub(crate) fn sendmmsg(
     unsafe {
         ret_u32(c::sendmmsg(
             borrowed_fd(sockfd),
-            msgs.as_mut_ptr() as _,
+            msgs.as_mut_ptr().cast(),
             msgs.len().try_into().unwrap_or(c::c_uint::MAX),
             bitflags_bits!(flags),
         ))

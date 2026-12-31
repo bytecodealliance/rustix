@@ -391,12 +391,11 @@ pub(crate) fn port_get(port: BorrowedFd<'_>, timeout: Option<&Timespec>) -> io::
 
     let mut event = MaybeUninit::<c::port_event>::uninit();
 
-    // In Rust ≥ 1.65, the `as _` can be `.cast_mut()`.
     unsafe {
         ret(c::port_get(
             borrowed_fd(port),
             event.as_mut_ptr(),
-            timeout as _,
+            timeout.cast_mut(),
         ))?;
     }
 
@@ -438,13 +437,12 @@ pub(crate) unsafe fn port_getn(
         return Ok(0);
     }
 
-    // In Rust ≥ 1.65, the `as _` can be `.cast_mut()`.
     ret(c::port_getn(
         borrowed_fd(port),
         events.0.cast(),
         events.1.try_into().unwrap_or(u32::MAX),
         &mut nget,
-        timeout as _,
+        timeout.cast_mut(),
     ))?;
 
     Ok(nget as usize)

@@ -70,7 +70,7 @@ mod suite {
                     assert_eq!(
                         libc::fstatat(
                             libc::AT_FDCWD,
-                            std::ffi::CString::new("/").unwrap().as_c_str().as_ptr() as _,
+                            std::ffi::CString::new("/").unwrap().as_c_str().as_ptr(),
                             s.as_mut_ptr(),
                             0
                         ),
@@ -89,7 +89,7 @@ mod suite {
                     assert_eq!(
                         libc::fstatat(
                             libc::AT_FDCWD,
-                            rustix::cstr!("/").as_ptr() as _,
+                            rustix::cstr!("/").as_ptr(),
                             s.as_mut_ptr(),
                             0
                         ),

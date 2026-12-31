@@ -675,7 +675,7 @@ impl<'a> MMsgHdr<'a> {
         // valid for the duration of the `'a` lifetime. `SocketAddrAny` can
         // give us a pointer directly, so we use that.
         let mut msghdr = noaddr_msghdr(iov, control);
-        msghdr.msg_name = addr.as_ptr() as _;
+        msghdr.msg_name = addr.as_ptr().cast_mut().cast();
         msghdr.msg_namelen = bitcast!(addr.addr_len());
 
         Self::wrap(msghdr)
