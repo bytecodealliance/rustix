@@ -75,7 +75,7 @@ pub(crate) fn noaddr_msghdr(
     c::msghdr {
         msg_name: null_mut(),
         msg_namelen: 0,
-        msg_iov: iov.as_ptr() as _,
+        msg_iov: iov.as_ptr().cast_mut().cast(),
         msg_iovlen: msg_iov_len(iov.len()),
         msg_control: control.as_control_ptr().cast(),
         msg_controllen: msg_control_len(control.control_len()),

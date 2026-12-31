@@ -135,7 +135,7 @@ pub(crate) fn noaddr_msghdr(
     control: &mut SendAncillaryBuffer<'_, '_, '_>,
 ) -> c::msghdr {
     let mut h = zero_msghdr();
-    h.msg_iov = iov.as_ptr() as _;
+    h.msg_iov = iov.as_ptr().cast_mut().cast();
     h.msg_iovlen = msg_iov_len(iov.len());
     h.msg_control = control.as_control_ptr().cast();
     h.msg_controllen = msg_control_len(control.control_len());
@@ -162,7 +162,7 @@ pub(crate) unsafe fn with_msghdr<R>(
         let mut h = zero_msghdr();
         h.msg_name = addr_ptr as *mut _;
         h.msg_namelen = bitcast!(addr_len);
-        h.msg_iov = iov.as_ptr() as _;
+        h.msg_iov = iov.as_ptr().cast_mut().cast();
         h.msg_iovlen = msg_iov_len(iov.len());
         h.msg_control = control.as_control_ptr().cast();
         h.msg_controllen = msg_control_len(control.control_len());
